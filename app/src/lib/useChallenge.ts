@@ -25,7 +25,7 @@ async function copyText(text: string) {
 export function useChallenge() {
   const data = useData();
   const router = useRouter();
-  const { hobby, minutes, goal, customHobby, frequency, timesPerWeek, unit, target, lengthDays, reset } = useOnboarding();
+  const { hobby, minutes, goal, customHobby, frequency, timesPerWeek, unit, target, lengthDays, verification, reset } = useOnboarding();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   /** Set when the share sheet was cancelled (iOS reports it): the code exists but was not sent, so we stay on the screen. */
@@ -49,6 +49,7 @@ export function useChallenge() {
         goal,
         frequency,
         timesPerWeek,
+        verification,
         unit,
         target,
         friendId: friend?.id ?? null,

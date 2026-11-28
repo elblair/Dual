@@ -1,7 +1,7 @@
 import { buildDays, buildSlots, type DayState } from '@/components';
 import type { ColorName } from '@/theme';
 import type { Duel } from '@/data';
-import { defaultGoal, easierGoalText, easierMinutes, hobbyById } from '@/data/catalog';
+import { defaultGoal, easierGoalText, easierMinutes, hobbyById, VERIFICATIONS } from '@/data/catalog';
 
 export const myScore = (d: Duel) => d.myDays.length;
 export const theirScore = (d: Duel) => d.theirDays.length;
@@ -87,4 +87,18 @@ export function lastDayName(startedAt: string | null, days = 7): string {
   const d = startedAt ? new Date(startedAt) : new Date();
   d.setDate(d.getDate() + days - 1);
   return d.toLocaleDateString('en-US', { weekday: 'long' });
+}
+
+/** The small chip on a duel card: who verifies ("Sam confirms"), or the method when nobody confirms. */
+export function verificationChip(d: Duel): string {
+  if (d.verification === 'mutual') return `${friendName(d)} confirms`;
+  return d.verification === 'photo' ? 'Photo check-ins' : VERIFICATIONS.honor.label;
+}
+
+/** "How check-ins work" on the Duel screen, for the agreed method. */
+export function howCheckInsWork(d: Duel): string {
+  const name = friendName(d);
+  if (d.verification === 'photo') return `Add a photo when you check in. ${name} accepts or declines it; a declined photo doesn’t count, and you can retake it that day.`;
+  if (d.verification === 'honor') return 'Honor system: a check-in counts as soon as you tap. Nobody confirms.';
+  return `${name} confirms yours, you confirm theirs. A day counts for you once they confirm it.`;
 }

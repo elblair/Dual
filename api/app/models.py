@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -54,6 +54,12 @@ class Duel(Base):
     times_per_week: Mapped[int | None] = mapped_column(Integer, nullable=True)  # only for frequency perWeek
     # How check-ins are verified: mutual (the friend confirms, as before) | photo | honor. Both players agree on it.
     verification: Mapped[str] = mapped_column(String(12), default="mutual", server_default="mutual")
+    # Who proposed the current verification while the duel is pending: creator | opponent. The other side accepts it (the
+    # duel starts) or suggests another one, back and forth.
+    verification_by: Mapped[str] = mapped_column(String(12), default="creator", server_default="creator")
+    # The day index of each player's latest photo check-in the friend declined (they can retake it that day). None = none.
+    creator_declined_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    opponent_declined_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # compete (there is a winner) | together (shared progress, no winner)
     mode: Mapped[str] = mapped_column(String(12), default="compete", server_default="compete")
     # Optional numeric goal: what is counted ("miles") and the target per period. None = a plain yes/no check-in.
@@ -92,6 +98,21 @@ class Checkin(Base):
     confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
     minutes: Mapped[int] = mapped_column(Integer)
     note: Mapped[str] = mapped_column(String(200), default="")
+    # True when the check-in came with a photo (photo verification); the image itself is in CheckinPhoto.
+    has_photo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+
+    photo: Mapped["CheckinPhoto | None"] = relationship(cascade="all, delete-orphan", uselist=False, lazy="select")
+
+
+class CheckinPhoto(Base):
+    """The photo of a photo check-in, kept in the database (no file storage on Render). The app shrinks it first."""
+
+    __tablename__ = "checkin_photos"
+
+    checkin_id: Mapped[int] = mapped_column(ForeignKey("checkins.id"), primary_key=True)
+    content_type: Mapped[str] = mapped_column(String(32))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
     created_at: Mapped[datetime] = mapped_column(DateTime)
 
 

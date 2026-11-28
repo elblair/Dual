@@ -20,7 +20,11 @@ NEW_COLUMNS = {
         "unit": "VARCHAR(24)",
         "target": "INTEGER",
         "custom_hobby": "VARCHAR(80)",
+        "verification_by": "VARCHAR(12) NOT NULL DEFAULT 'creator'",
+        "creator_declined_day": "INTEGER",
+        "opponent_declined_day": "INTEGER",
     },
+    "checkins": {"has_photo": "BOOLEAN NOT NULL DEFAULT FALSE"},
     "users": {
         "email_verified_at": "TIMESTAMP", "bio": "VARCHAR(160)", "interests": "VARCHAR(500)", "avatar": "VARCHAR(32)",
         "city": "VARCHAR(60)",

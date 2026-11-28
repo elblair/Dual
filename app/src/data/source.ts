@@ -1,4 +1,4 @@
-import type { AuthInput, CreateDuelInput, Duel, Groups, Me, ProfileInput, RegisterInput, Stats, UserHit } from './types';
+import type { AuthInput, CreateDuelInput, Duel, Groups, Me, Photo, ProfileInput, RegisterInput, Stats, UserHit, Verification } from './types';
 
 /**
  * The one interface the app talks to. `apiSource` (FastAPI + Neon) is the real thing; `mockSource` is an explicit
@@ -42,11 +42,20 @@ export interface DataSource {
   getDuelByCode(code: string): Promise<Duel>;
   /** Start a duel. It stays pending until the other person accepts. */
   createDuel(input: CreateDuelInput): Promise<Duel>;
+  /** Accept a pending duel with its current verification method (the invited friend, or the creator after a suggestion). */
   acceptDuel(id: string): Promise<Duel>;
+  /** Suggest a different verification method instead of accepting; the other side then accepts it or suggests another. */
+  suggestVerification(id: string, verification: Verification): Promise<Duel>;
   /** Delete a pending invite I created (before anyone accepted it). */
   cancelInvite(id: string): Promise<void>;
 
   checkIn(id: string): Promise<Duel>;
+  /** Check in with a photo (photo duels). `image` is base64 JPEG/PNG/WebP, already shrunk by the app. */
+  checkInPhoto(id: string, image: string): Promise<Duel>;
+  /** Decline the friend's photo check-in waiting for me: it is removed and they can retake it today. */
+  declineFriend(id: string): Promise<Duel>;
+  /** The photo of a check-in on a day: mine or my friend's. */
+  getPhoto(id: string, day: number, who: 'me' | 'them'): Promise<Photo>;
   /** Optional: set the minutes and a note on MY check-in for today (the one-tap check-in stays the default). */
   addCheckInDetails(id: string, input: { minutes: number; note: string }): Promise<Duel>;
   /** Confirm the friend's pending check-in ("OK" on Today). */

@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
-import { ChartColumn, Check, ChevronRight, Clock, Plus, Users } from 'lucide-react-native';
+import { Camera, ChartColumn, Check, ChevronRight, Clock, Plus, Users } from 'lucide-react-native';
 import { Avatar, Button, Card, Chip, ConnectionBadge, ErrorBanner, ErrorView, LoadingView, Pill, PlayerRow, Screen, StreakCard, Text } from '@/components';
 import { useData, useDuels, useGroups, useMe, useStats, type Duel } from '@/data';
 import { hobbyIcons } from '@/lib/hobbyIcons';
-import { daysLeftLabel, friendName, goalText, hobbyLabel, myDayStates, needsCheckIn, pendingInviteLabel, scoreColor, scoreText, theirDayStates } from '@/lib/duel';
+import { daysLeftLabel, friendName, goalText, hobbyLabel, myDayStates, needsCheckIn, pendingInviteLabel, scoreColor, scoreText, theirDayStates, verificationChip } from '@/lib/duel';
 import { todayLabel } from '@/lib/dates';
 import { recapNumbers, signed, thisWeek } from '@/lib/week';
-import { doneHref, duelHref, resultHref, sentHref } from '@/lib/routes';
+import { doneHref, duelHref, photoHref, resultHref, sentHref } from '@/lib/routes';
+import { VERIFICATIONS } from '@/data/catalog';
 import { useRefresh } from '@/lib/useRefresh';
 import { useTheme } from '@/theme';
 
@@ -74,22 +75,43 @@ export default function TodayScreen() {
     }
   }
 
-  const checkIn = (d: Duel) =>
+  const checkIn = (d: Duel) => {
+    // A photo duel needs a photo: the photo screen takes it and checks in.
+    if (d.verification === 'photo') {
+      router.push(photoHref(d.id));
+      return;
+    }
     run(async () => {
       await data.checkIn(d.id);
       router.push(doneHref(d.id));
     });
+  };
 
+  // Tap the card to see the invite and suggest a different check-in method; the pill accepts it as it is.
   const inviteCard = (d: Duel) => (
     <Card key={d.id} variant="surface" style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}>
-      <Avatar name={d.creator.name} tone="opponent" size="md" />
-      <View style={{ flex: 1, gap: t.spacing.hairline }}>
-        <Text variant="bodyStrong">{d.creator.name} invited you</Text>
-        <Text variant="caption" color="muted">
-          {hobbyLabel(d)} · {goalText(d)} · {d.lengthDays} days
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="See this invite"
+        disabled={!d.inviteCode}
+        onPress={() => d.inviteCode && router.push({ pathname: '/accept', params: { code: d.inviteCode } })}
+        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}
+      >
+        <Avatar name={d.creator.name} tone="opponent" size="md" />
+        <View style={{ flex: 1, gap: t.spacing.hairline }}>
+          <Text variant="bodyStrong">{d.creator.name} invited you</Text>
+          <Text variant="caption" color="muted">
+            {hobbyLabel(d)} · {goalText(d)} · {d.lengthDays} days · {VERIFICATIONS[d.verification].label}
+          </Text>
+        </View>
+      </Pressable>
+      {d.verificationProposedBy === 'me' ? (
+        <Text variant="smallStrong" color="muted">
+          Waiting
         </Text>
-      </View>
-      <Pill label="Accept" tone="maroon" onPress={() => run(() => data.acceptDuel(d.id))} />
+      ) : (
+        <Pill label="Accept" tone="maroon" onPress={() => run(() => data.acceptDuel(d.id))} />
+      )}
     </Card>
   );
 
@@ -118,9 +140,14 @@ export default function TodayScreen() {
             <Text variant="small" color="onDarkMuted">
               vs {friendName(d)} · {friendDone ? 'done today' : 'not yet today'}
             </Text>
+            {d.declinedToday ? (
+              <Text variant="small" color="onDarkMuted">
+                {`${friendName(d)} declined your photo. Take another one.`}
+              </Text>
+            ) : null}
           </View>
         </View>
-        <Button label="I did it" variant="orange" icon={Check} onPress={() => checkIn(d)} />
+        <Button label={d.verification === 'photo' ? 'Add a photo' : 'I did it'} variant="orange" icon={d.verification === 'photo' ? Camera : Check} onPress={() => checkIn(d)} />
       </Card>
     );
   };
@@ -136,7 +163,7 @@ export default function TodayScreen() {
         <Avatar name={friendName(d)} tone="opponent" size="md" />
         <View style={{ flex: 1, gap: t.spacing.hairline }}>
           <Text variant="bodyStrong">
-            Confirm {friendName(d)}’s {d.theirPending?.minutes} min
+            {d.theirPending?.photo ? `${friendName(d)} sent a photo` : `Confirm ${friendName(d)}’s ${d.theirPending?.minutes} min`}
           </Text>
           {d.theirPending?.note ? (
             <Text variant="caption" color="muted">
@@ -145,7 +172,12 @@ export default function TodayScreen() {
           ) : null}
         </View>
       </Pressable>
-      <Pill label="OK" tone="maroon" onPress={() => run(() => data.confirmFriend(d.id))} />
+      {/* A photo is looked at first (Confirm screen); a plain check-in is confirmed right here. */}
+      {d.theirPending?.photo ? (
+        <Pill label="See photo" tone="maroon" onPress={() => router.push('/confirm')} />
+      ) : (
+        <Pill label="OK" tone="maroon" onPress={() => run(() => data.confirmFriend(d.id))} />
+      )}
     </Card>
   );
 
@@ -168,7 +200,7 @@ export default function TodayScreen() {
         <PlayerRow name={friendName(d)} avatarTone="opponent" dotsTone="opponent" days={theirDayStates(d)} />
         {d.status === 'active' ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
-            <Chip icon={Users} label={`${friendName(d)} confirms`} />
+            <Chip icon={Users} label={verificationChip(d)} />
             <Chip icon={Clock} label={daysLeftLabel(d)} />
           </View>
         ) : null}
@@ -186,7 +218,9 @@ export default function TodayScreen() {
         </Text>
       </View>
       <Text variant="caption" color="muted">
-        {d.opponent
+        {d.opponent && d.verificationProposedBy === 'them'
+          ? `${d.opponent.name} suggests ${VERIFICATIONS[d.verification].label}. Tap to answer.`
+          : d.opponent
           ? `Waiting for ${d.opponent.name} to accept.`
           : `${pendingInviteLabel(d)}. They enter it with “Enter an invite code”. Tap to see it again.`}
       </Text>

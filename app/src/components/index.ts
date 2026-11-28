@@ -32,3 +32,5 @@ export { ConnectionBadge } from './ConnectionBadge';
 export { DurationPicker } from './DurationPicker';
 export { FrequencyPicker } from './FrequencyPicker';
 export { MetricInput } from './MetricInput';
+export { VerificationPicker, VERIFICATION_ICONS } from './VerificationPicker';
+export { VerificationAnswer } from './VerificationAnswer';

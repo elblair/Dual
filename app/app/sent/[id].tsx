@@ -3,10 +3,11 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Hourglass, Share2 } from 'lucide-react-native';
-import { Avatar, Button, Card, CancelInvite, ErrorView, LoadingView, Pill, Screen, Text } from '@/components';
+import { Avatar, Button, Card, CancelInvite, ErrorView, LoadingView, Pill, Screen, Text, VerificationAnswer } from '@/components';
 import { useData, useDuel, useMe } from '@/data';
-import { DUEL_DAYS } from '@/data/catalog';
+import { DUEL_DAYS, VERIFICATIONS } from '@/data/catalog';
 import { goalText, hobbyLabel, pendingInviteLabel } from '@/lib/duel';
+import { duelHref } from '@/lib/routes';
 import { useTheme } from '@/theme';
 
 /**
@@ -44,7 +45,7 @@ export default function SentScreen() {
     ['Hobby', hobbyLabel(duel)],
     ['Goal', goalText(duel)],
     ['Length', `${duel.lengthDays || DUEL_DAYS} days`],
-    ['Check-ins', 'Friend confirms'],
+    ['Check-ins', VERIFICATIONS[duel.verification].label],
   ];
 
   async function copyCode() {
@@ -112,6 +113,17 @@ export default function SentScreen() {
           </Card>
         ))}
       </Card>
+
+      {/* The friend suggested a different check-in method: accept it (the duel starts) or suggest another. */}
+      {duel.status === 'pending' && friend && duel.verificationProposedBy === 'them' ? (
+        <Card variant="orangeTint" style={{ alignSelf: 'stretch', gap: t.spacing.md }}>
+          <Text variant="bodyStrong">{`${friend.name} suggests ${VERIFICATIONS[duel.verification].label}`}</Text>
+          <Text variant="small" color="muted">
+            {VERIFICATIONS[duel.verification].detail}
+          </Text>
+          <VerificationAnswer duel={duel} otherName={friend.name} onAccepted={() => router.replace(duelHref(duel.id))} />
+        </Card>
+      ) : null}
 
       <View style={{ flex: 1 }} />
 

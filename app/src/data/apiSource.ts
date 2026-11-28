@@ -1,6 +1,6 @@
 import { storage } from '@/lib/storage';
 import type { DataSource } from './source';
-import type { Duel, Groups, Me, Stats, UserHit } from './types';
+import type { Duel, Groups, Me, Photo, Stats, UserHit } from './types';
 
 const TOKEN_KEY = 'dual.token';
 /** Generous on purpose: the free Render tier takes about a minute to wake up after being idle. */
@@ -153,11 +153,15 @@ export function createApiSource(baseUrl: string): DataSource {
     getDuelByCode: (code) => request<Duel>('GET', `/duels/by-code/${encodeURIComponent(code.trim())}`),
     createDuel: (input) => mutate<Duel>('POST', '/duels', input),
     acceptDuel: (id) => duelPost(id, 'accept'),
+    suggestVerification: (id, verification) => duelPost(id, 'suggest', { verification }),
     async cancelInvite(id) {
       await mutate<null>('DELETE', `/duels/${encodeURIComponent(id)}`);
     },
 
     checkIn: (id) => duelPost(id, 'checkin'),
+    checkInPhoto: (id, image) => duelPost(id, 'checkin/photo', { image }),
+    declineFriend: (id) => duelPost(id, 'decline'),
+    getPhoto: (id, day, who) => request<Photo>('GET', `/duels/${encodeURIComponent(id)}/photo/${day}?who=${who}`),
     addCheckInDetails: (id, { minutes, note }) => duelPost(id, 'checkin/details', { minutes, note }),
     confirmFriend: (id) => duelPost(id, 'confirm'),
     restDay: (id) => duelPost(id, 'rest'),

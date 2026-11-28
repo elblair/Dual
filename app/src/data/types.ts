@@ -46,6 +46,15 @@ export type DuelMode = 'compete' | 'together';
 export interface PendingCheckin {
   minutes: number;
   note: string;
+  dayIndex: number;
+  /** A photo check-in: look at it with `usePhoto(duelId, dayIndex, 'them')`, then accept (confirm) or decline it. */
+  photo: boolean;
+}
+
+/** A check-in photo, as base64 (show it with a `data:` URI, see `photoUri`). */
+export interface Photo {
+  contentType: string;
+  data: string;
 }
 
 export interface DuelResult {
@@ -69,6 +78,10 @@ export interface Duel {
   /** Only when frequency is 'perWeek'. */
   timesPerWeek: number | null;
   verification: Verification;
+  /** While pending: who proposed the current method. 'them' = I can accept it or suggest another; 'me' = waiting for them. */
+  verificationProposedBy: 'me' | 'them';
+  /** My photo check-in for today was declined by my friend (I can retake it). */
+  declinedToday: boolean;
   mode: DuelMode;
   /** What is counted ("miles") and the target per period. Both null for a plain yes/no check-in. */
   unit: string | null;
@@ -106,6 +119,8 @@ export interface Activity {
   createdAt: string;
   confirmed: boolean;
   dayIndex: number;
+  /** The check-in came with a photo. */
+  photo: boolean;
 }
 
 export interface CreateDuelInput {

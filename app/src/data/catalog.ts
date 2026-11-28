@@ -1,4 +1,5 @@
 /** The fixed choices the app offers (not user data): hobbies and daily-minute options. */
+import type { Verification } from './types';
 
 /** Every duel lasts this many days (the API enforces the same rule and sends it back as `lengthDays`). */
 export const DUEL_DAYS = 7;
@@ -177,3 +178,11 @@ export function easierGoalText(goal: string | null, oldMinutes: number, newMinut
   if (goal === null) return null;
   return goal.replace(new RegExp(`(?<![\\d])${oldMinutes}(?![\\d])`), String(newMinutes));
 }
+
+/** The three ways check-ins are verified (both players agree on one). Fixed microcopy, not user data. */
+export const VERIFICATIONS: Record<Verification, { label: string; detail: string }> = {
+  mutual: { label: 'Confirm each other', detail: 'One tap. Your friend confirms each check-in.' },
+  photo: { label: 'Photo', detail: 'Add a photo each time. Your friend sees it and accepts or declines it.' },
+  honor: { label: 'Honor system', detail: 'One tap and it counts. Nobody confirms.' },
+};
+export const VERIFICATION_ORDER: Verification[] = ['mutual', 'photo', 'honor'];

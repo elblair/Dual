@@ -1,11 +1,13 @@
-from fastapi import APIRouter, Depends, Response
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app import logic
 from app.db import get_db
 from app.logic import DomainError
 from app.models import Duel, User
-from app.schemas import CheckinDetailsIn, CreateDuelIn, DuelOut, RematchIn
+from app.schemas import CheckinDetailsIn, CreateDuelIn, DuelOut, PhotoCheckinIn, PhotoOut, RematchIn, SuggestIn
 from app.security import current_user, optional_user
 
 router = APIRouter(prefix="/duels", tags=["duels"])
@@ -59,6 +61,17 @@ def accept(duel_id: int, user: User = Depends(current_user), db: Session = Depen
     return logic.build_view(db, duel, user)
 
 
+@router.post("/{duel_id}/suggest", response_model=DuelOut)
+def suggest(duel_id: int, body: SuggestIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> DuelOut:
+    """Suggest a different verification method for a pending duel; the other side accepts it or suggests another."""
+    duel = db.get(Duel, duel_id)  # like accept: someone with the code of an open invite is not a player yet
+    if duel is None:
+        raise DomainError("Duel not found.", status=404)
+    logic.suggest_verification(db, duel, user, body.verification)
+    db.commit()
+    return logic.build_view(db, duel, user)
+
+
 def _action(fn):
     """Build a POST /duels/{id}/<action> handler that loads the duel for the user, runs fn, and returns the new view."""
 
@@ -73,6 +86,7 @@ def _action(fn):
 
 router.add_api_route("/{duel_id}/checkin", _action(logic.check_in), methods=["POST"], response_model=DuelOut)
 router.add_api_route("/{duel_id}/confirm", _action(logic.confirm_friend), methods=["POST"], response_model=DuelOut)
+router.add_api_route("/{duel_id}/decline", _action(logic.decline_friend), methods=["POST"], response_model=DuelOut)
 router.add_api_route("/{duel_id}/rest", _action(logic.rest_day), methods=["POST"], response_model=DuelOut)
 router.add_api_route("/{duel_id}/pause", _action(logic.pause_duel), methods=["POST"], response_model=DuelOut)
 router.add_api_route("/{duel_id}/resume", _action(logic.resume_duel), methods=["POST"], response_model=DuelOut)
@@ -93,3 +107,25 @@ def rematch(duel_id: int, body: RematchIn, user: User = Depends(current_user), d
     new = logic.rematch(db, old, user, body.kind)
     db.commit()
     return logic.build_view(db, new, user)
+
+
+@router.post("/{duel_id}/checkin/photo", response_model=DuelOut)
+def checkin_photo(duel_id: int, body: PhotoCheckinIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> DuelOut:
+    """Check in with a photo (photo duels): the friend sees it and accepts or declines it."""
+    duel = logic.get_duel(db, duel_id, user)
+    logic.check_in_photo(db, duel, user, body.image)
+    db.commit()
+    return logic.build_view(db, duel, user)
+
+
+@router.get("/{duel_id}/photo/{day}", response_model=PhotoOut)
+def photo(
+    duel_id: int,
+    day: int,
+    who: Literal["me", "them"] = Query(default="them"),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> PhotoOut:
+    """The photo of a check-in on a day: mine or my friend's. Only the two players can see it."""
+    duel = logic.get_duel(db, duel_id, user)
+    return logic.photo_for(db, duel, user, day, who)

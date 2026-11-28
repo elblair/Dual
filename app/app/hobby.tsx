@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Avatar, BackButton, Button, CategoryPicker, DurationPicker, FrequencyPicker, GoalCard, Logo, MetricInput, Screen, Text } from '@/components';
+import { Avatar, BackButton, Button, CategoryPicker, DurationPicker, FrequencyPicker, GoalCard, Logo, MetricInput, Screen, Text, VerificationPicker } from '@/components';
 import { useMe } from '@/data';
 import { CUSTOM_HOBBY_ID, defaultGoal, minutesFromText } from '@/data/catalog';
 import { useChallenge } from '@/lib/useChallenge';
@@ -22,6 +22,7 @@ export default function HobbyScreen() {
     frequency, setFrequency, timesPerWeek, setTimesPerWeek,
     unit, setUnit, target, setTarget,
     lengthDays, setLengthDays,
+    verification, setVerification,
   } = useOnboarding();
   const { data: me, loading } = useMe();
   const { friendId, friendName, via } = useLocalSearchParams<{ friendId?: string; friendName?: string; via?: string }>();
@@ -88,6 +89,8 @@ export default function HobbyScreen() {
       />
 
       <DurationPicker value={lengthDays} onChange={setLengthDays} />
+
+      <VerificationPicker value={verification} onChange={setVerification} />
 
       <MetricInput unit={unit} target={target} onUnit={setUnit} onTarget={setTarget} />
 
