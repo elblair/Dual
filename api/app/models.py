@@ -21,6 +21,10 @@ class User(Base):
     interests: Mapped[str | None] = mapped_column(String(500), nullable=True)
     # The id of a preset avatar (the picker comes later). None = the default initial avatar.
     avatar: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    city: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    # Set when the person deleted their account. The row stays so the duels their friends had with them keep their history;
+    # everything personal is wiped (logic.delete_account) and they show as "Deleted user".
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime)
 
 

@@ -27,8 +27,10 @@ export interface DataSource {
   /** Email a new code (the old one stops working). */
   resendCode(): Promise<void>;
 
-  /** Edit profile (bio, interests, avatar). Resolves with the updated me. */
+  /** Edit profile (bio, interests, avatar, city). Resolves with the updated me. */
   updateProfile(input: ProfileInput): Promise<Me>;
+  /** Delete my account and sign out. Friends keep their duels with me, shown as "Deleted user"; active duels end as my forfeit. */
+  deleteAccount(): Promise<void>;
 
   /** Find real accounts to challenge, by name or the start of their email. */
   searchUsers(query: string): Promise<UserHit[]>;
