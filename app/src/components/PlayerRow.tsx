@@ -21,7 +21,7 @@ export function PlayerRow({ name, label, avatarTone, dotsTone, days, avatarSize 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
       <Avatar name={name} tone={avatarTone} size={avatarSize} />
-      <Text variant="smallMedium" numberOfLines={1} style={{ width: t.sizes.playerName }}>
+      <Text variant="smallMedium" numberOfLines={1} style={{ width: t.sizes.playerName, flexShrink: 0 }}>
         {label ?? name}
       </Text>
       <Dots days={days} tone={dotsTone} />

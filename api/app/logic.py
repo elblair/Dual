@@ -36,7 +36,9 @@ from app.schemas import (
     UserHitOut,
 )
 
-LENGTH_DAYS = 7
+DEFAULT_LENGTH_DAYS = 7
+MIN_LENGTH_DAYS = 1
+MAX_LENGTH_DAYS = 365
 GOAL_MAX = 60  # characters, after trimming
 TIMES_PER_WEEK_RANGE = (2, 6)  # "N times a week"; once a week is frequency "weekly" and every day is "daily"
 UNIT_MAX = 24  # characters, after trimming ("miles", "pages")
@@ -192,14 +194,26 @@ def clean_settings(s: DuelSettings) -> DuelSettings:
     return DuelSettings(s.frequency, s.times_per_week, s.verification, s.mode, unit, s.target)
 
 
-def slots_of(duel: Duel) -> int:
-    """How many check-ins a player can make in the duel: one per day (daily), one in total (weekly) or N (perWeek).
-    These are the dots. A duel is one week long, so "per week" and "in the duel" are the same count."""
+def per_week_of(duel: Duel) -> int | None:
+    """Check-ins allowed in each week: 1 (weekly), N (perWeek), or None for a daily duel (one a day instead)."""
     if duel.frequency == "weekly":
         return 1
     if duel.frequency == "perWeek" and duel.times_per_week:
         return duel.times_per_week
-    return duel.length_days
+    return None
+
+
+def week_quotas(duel: Duel) -> list[int]:
+    """Check-ins due in each week of a weekly or N-times-a-week duel. Weeks count from the start (days 0-6, 7-13, ...);
+    a last partial week allows no more check-ins than it has days (a 10-day duel 5 times a week: [5, 3])."""
+    per_week = per_week_of(duel) or 0
+    return [min(per_week, min(7, duel.length_days - start)) for start in range(0, duel.length_days, 7)]
+
+
+def slots_of(duel: Duel) -> int:
+    """How many check-ins a player can make in the whole duel (the dots): one per day when daily, otherwise the sum of the
+    weekly quotas (a 30-day duel 3 times a week: 3 + 3 + 3 + 3 + 2 = 14)."""
+    return duel.length_days if per_week_of(duel) is None else sum(week_quotas(duel))
 
 
 def settings_of(duel: Duel) -> DuelSettings:
@@ -296,6 +310,7 @@ def build_view(db: Session, duel: Duel, viewer: User | None) -> DuelOut:
         mode=duel.mode,
         unit=duel.unit,
         target=duel.target,
+        custom_hobby=duel.custom_hobby,
         status=duel.status,
         opponent=person_for(other, viewer_id) if other else None,
         creator=person_for(creator, viewer_id),
@@ -328,7 +343,7 @@ def finish(duel: Duel, forfeited_by: str | None = None) -> None:
     """End the duel. forfeited_by is 'creator' or 'opponent'."""
     _confirm_all(duel)
     duel.status = "finished"
-    duel.today = LENGTH_DAYS
+    duel.today = duel.length_days
     duel.paused_at = None
     duel.forfeited_by = forfeited_by
     if forfeited_by == "creator":
@@ -342,10 +357,10 @@ def finish(duel: Duel, forfeited_by: str | None = None) -> None:
 
 
 def step_day(duel: Duel) -> None:
-    """Move to the next day: everything pending is confirmed, and day 7 ends the duel."""
+    """Move to the next day: everything pending is confirmed, and the last day ends the duel."""
     _confirm_all(duel)
     duel.today += 1
-    if duel.today > LENGTH_DAYS - 1:
+    if duel.today > duel.length_days - 1:
         finish(duel)
 
 
@@ -354,7 +369,7 @@ def settle(db: Session, duel: Duel, now: datetime | None = None) -> None:
     if duel.status != "active":
         return
     now = now or utcnow()
-    target = min(LENGTH_DAYS, int((now - duel.started_at).total_seconds() // 86400))
+    target = min(duel.length_days, int((now - duel.started_at).total_seconds() // 86400))
     while duel.status == "active" and duel.today < target:
         step_day(duel)
 
@@ -445,11 +460,20 @@ def create_duel(
     friend_id: str | None,
     goal: str | None = None,
     settings: DuelSettings | None = None,
+    custom_hobby: str | None = None,
+    length_days: int = DEFAULT_LENGTH_DAYS,
 ) -> Duel:
     """Start a duel. It stays pending until the other person accepts: a person picked from search sees it under
     "Pending invites", anyone else enters the invite code. Creating the same pending challenge again returns the existing one."""
     if not 5 <= minutes <= 240:
         raise DomainError("Pick between 5 and 240 minutes a day.")
+    custom_hobby = (custom_hobby or "").strip() or None
+    if hobby_id == "custom" and not custom_hobby:
+        raise DomainError("Type a name for your hobby.")
+    if hobby_id != "custom":
+        custom_hobby = None
+    if not MIN_LENGTH_DAYS <= length_days <= MAX_LENGTH_DAYS:
+        raise DomainError(f"Choose a length between {MIN_LENGTH_DAYS} and {MAX_LENGTH_DAYS} days.")
     goal = clean_goal(goal)
     settings = clean_settings(settings or DuelSettings())
     friend = None
@@ -467,8 +491,10 @@ def create_duel(
     same_friend = Duel.opponent_id.is_(None) if friend is None else Duel.opponent_id == friend.id
     existing = db.scalar(
         select(Duel)
-        .where(Duel.creator_id == user.id, Duel.status == "pending", Duel.hobby_id == hobby_id, Duel.minutes == minutes, same_friend,
+        .where(Duel.creator_id == user.id, Duel.status == "pending", Duel.hobby_id == hobby_id, Duel.minutes == minutes,
+               Duel.length_days == length_days, same_friend,
                _same(Duel.goal, goal),
+               _same(Duel.custom_hobby, custom_hobby),
                Duel.frequency == settings.frequency, _same(Duel.times_per_week, settings.times_per_week),
                Duel.verification == settings.verification, Duel.mode == settings.mode,
                _same(Duel.unit, settings.unit), _same(Duel.target, settings.target))
@@ -482,7 +508,8 @@ def create_duel(
         hobby_id=hobby_id,
         minutes=minutes,
         goal=goal,
-        length_days=LENGTH_DAYS,
+        custom_hobby=custom_hobby,
+        length_days=length_days,
         frequency=settings.frequency,
         times_per_week=settings.times_per_week,
         verification=settings.verification,
@@ -531,7 +558,7 @@ def accept_duel(db: Session, duel: Duel, user: User) -> Duel:
 def check_in(db: Session, duel: Duel, user: User) -> Duel:
     if duel.status != "active":
         raise DomainError("This duel is not active.")
-    if duel.today > LENGTH_DAYS - 1:
+    if duel.today > duel.length_days - 1:
         raise DomainError("This duel is over.")
     if any(c.user_id == user.id and c.day_index == duel.today for c in duel.checkins):
         raise DomainError("You already checked in today.")
@@ -539,6 +566,10 @@ def check_in(db: Session, duel: Duel, user: User) -> Duel:
         raise DomainError("You took a rest day today.")
     if sum(1 for c in duel.checkins if c.user_id == user.id) >= slots_of(duel):
         raise DomainError("You have done all your check-ins for this duel.")
+    if per_week_of(duel) is not None:
+        week = duel.today // 7
+        if sum(1 for c in duel.checkins if c.user_id == user.id and c.day_index // 7 == week) >= week_quotas(duel)[week]:
+            raise DomainError("You have done all your check-ins for this week.")
     duel.checkins.append(
         Checkin(user_id=user.id, day_index=duel.today, confirmed=False, minutes=duel.minutes, note="", created_at=utcnow())
     )
@@ -617,7 +648,7 @@ def rematch(db: Session, old: Duel, user: User, kind: str) -> Duel:
     other = old.opponent_id if old.creator_id == user.id else old.creator_id
     minutes = easier_minutes(old.minutes) if kind == "easier" else old.minutes
     goal = easier_goal(old.goal, old.minutes, minutes) if kind == "easier" else old.goal
-    return create_duel(db, user, old.hobby_id, minutes, other, goal, settings_of(old))
+    return create_duel(db, user, old.hobby_id, minutes, other, goal, settings_of(old), old.custom_hobby, old.length_days)
 
 
 # ---------------------------------------------------------------- stats and groups (all computed from the database)
@@ -629,11 +660,17 @@ def _streak(duel: Duel, user_id: str) -> int:
         return 0
     days = {c.day_index for c in duel.checkins if c.user_id == user_id}
     if duel.frequency != "daily":
-        # Days off are part of the plan here, so a streak is the check-ins made, kept only while the rest can still be done:
-        # the days left (today included, if not checked in) must be enough for the check-ins still owed.
-        done = len(days)
-        days_left = duel.length_days - duel.today - (1 if duel.today in days else 0)
-        return done if slots_of(duel) - done <= days_left else 0
+        # Days off are part of the plan here, so a streak is the check-ins made, kept while every week's quota is met:
+        # each finished week must be complete, and this week's days left (today included, if not checked in) must be
+        # enough for the check-ins this week still owes.
+        quotas = week_quotas(duel)
+        week = min(duel.today // 7, len(quotas) - 1)
+        per_week_done = Counter(d // 7 for d in days)
+        if any(per_week_done[w] < quotas[w] for w in range(week)):
+            return 0
+        week_end = min((week + 1) * 7, duel.length_days)
+        days_left = week_end - duel.today - (1 if duel.today in days else 0)
+        return len(days) if quotas[week] - per_week_done[week] <= days_left else 0
     cursor = duel.today if duel.today in days else duel.today - 1
     run = 0
     while cursor >= 0 and cursor in days:

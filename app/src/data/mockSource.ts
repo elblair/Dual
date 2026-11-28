@@ -18,6 +18,16 @@ function makeCode(taken: Set<string>): string {
  * no clock (the day never advances) and no seeded data. It exists so the screens can be exercised without a server;
  * the two-phone flow needs the real API. You may accept your own invite here so one device can reach the Accept screen.
  */
+/** Check-ins in the whole duel (the dots), as the API counts them: one a day when daily, else the weekly quotas added up. */
+function slotsFor(input: CreateDuelInput): number {
+  const length = input.lengthDays ?? 7;
+  const perWeek = input.frequency === 'weekly' ? 1 : input.frequency === 'perWeek' ? input.timesPerWeek ?? 0 : null;
+  if (perWeek === null) return length;
+  let total = 0;
+  for (let start = 0; start < length; start += 7) total += Math.min(perWeek, length - start, 7);
+  return total;
+}
+
 export function createMockSource(): DataSource {
   let me: Me | null = null;
   let duels: Duel[] = [];
@@ -55,8 +65,9 @@ export function createMockSource(): DataSource {
       hobbyId: input.hobbyId,
       minutes: input.minutes,
       goal: input.goal ?? null,
-      lengthDays: 7,
-      slots: input.frequency === 'weekly' ? 1 : input.frequency === 'perWeek' ? input.timesPerWeek ?? 7 : 7,
+      customHobby: input.customHobby ?? null,
+      lengthDays: input.lengthDays ?? 7,
+      slots: slotsFor(input),
       frequency: input.frequency ?? 'daily',
       timesPerWeek: input.timesPerWeek ?? null,
       verification: input.verification ?? 'mutual',
@@ -202,6 +213,12 @@ export function createMockSource(): DataSource {
         if (d.status !== 'active') throw new Error('This duel is not active.');
         if (d.myDays.includes(d.today)) throw new Error('You already checked in today.');
         if (d.myDays.length >= d.slots) throw new Error('You have done all your check-ins for this duel.');
+        if (d.frequency !== 'daily') {
+          const week = Math.floor(d.today / 7);
+          const perWeek = d.frequency === 'weekly' ? 1 : d.timesPerWeek ?? 0;
+          const quota = Math.min(perWeek, d.lengthDays - week * 7, 7);
+          if (d.myDays.filter((day) => Math.floor(day / 7) === week).length >= quota) throw new Error('You have done all your check-ins for this week.');
+        }
         d.myDays.push(d.today);
         return d;
       }),
