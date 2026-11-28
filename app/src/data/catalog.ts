@@ -141,6 +141,8 @@ export const GOAL_MAX = 60;
 /** The profile bio is at most this many characters, and a profile has at most this many interests (the API enforces both). */
 export const BIO_MAX = 160;
 export const INTERESTS_MAX = 12;
+/** Mirrors CITY_MAX in api/app/logic.py. */
+export const CITY_MAX = 60;
 
 /** The suggestion shown until the player writes their own: "Practice guitar 20 min a day". */
 export function defaultGoal(hobbyId: string, minutes: number, customName?: string): string {

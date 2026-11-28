@@ -21,7 +21,11 @@ NEW_COLUMNS = {
         "target": "INTEGER",
         "custom_hobby": "VARCHAR(80)",
     },
-    "users": {"email_verified_at": "TIMESTAMP", "bio": "VARCHAR(160)", "interests": "VARCHAR(500)", "avatar": "VARCHAR(32)"},
+    "users": {
+        "email_verified_at": "TIMESTAMP", "bio": "VARCHAR(160)", "interests": "VARCHAR(500)", "avatar": "VARCHAR(32)",
+        "city": "VARCHAR(60)",
+        "deleted_at": "TIMESTAMP",
+    },
 }
 
 # Run once, right after a column is added: accounts made before email verification existed count as verified.

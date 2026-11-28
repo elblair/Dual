@@ -27,6 +27,7 @@ class MeOut(CamelModel):
     interests: list[str] = []
     # Id of a preset avatar, or None for the default initial.
     avatar: str | None = None
+    city: str | None = None
 
 
 class AuthOut(CamelModel):
@@ -38,6 +39,8 @@ class PersonOut(CamelModel):
     id: str
     name: str
     tone: Literal["you", "opponent", "neutral"]
+    # True when this person deleted their account (shown as "Deleted user"; they can't be challenged again).
+    deleted: bool = False
 
 
 class PendingOut(CamelModel):
@@ -114,6 +117,7 @@ class ProfileIn(CamelModel):
     bio: str | None = Field(default=None, max_length=1000)
     interests: list[str] | None = Field(default=None, max_length=50)
     avatar: str | None = Field(default=None, max_length=100)
+    city: str | None = Field(default=None, max_length=1000)
 
 
 class VerifyEmailIn(CamelModel):

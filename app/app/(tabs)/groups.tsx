@@ -94,7 +94,7 @@ export default function GroupsScreen() {
               {r.ties > 0 ? ` (${r.ties} ${r.ties === 1 ? 'tie' : 'ties'})` : ''}
               {r.active > 0 ? ` · ${r.active} live` : ''}
             </Text>
-            {r.nextLevel && r.duelsToNextLevel ? (
+            {r.nextLevel && r.duelsToNextLevel && !r.person.deleted ? (
               <Text variant="caption" color="muted">
                 {r.duelsToNextLevel} more finished {r.duelsToNextLevel === 1 ? 'duel' : 'duels'} to {r.nextLevel}
               </Text>

@@ -61,6 +61,11 @@ export default function YouScreen() {
         <Avatar name={me.name} tone="brand" size="xl" ring="orange" />
         <View style={{ flex: 1, gap: t.spacing.hairline }}>
           <Text variant="heading">{me.name}</Text>
+          {me.city ? (
+            <Text variant="small" color="muted">
+              {me.city}
+            </Text>
+          ) : null}
           <Text variant="small" color="muted">
             {hobbies.length ? hobbies.join(' · ') : 'No duels yet'}
           </Text>

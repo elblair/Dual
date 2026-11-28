@@ -1,4 +1,5 @@
-import { View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { BackButton, Button, Card, ErrorView, LoadingView, Pill, Screen, Text } from '@/components';
 import { useData, useMe } from '@/data';
@@ -6,13 +7,29 @@ import { useAppearance, useTheme, type Appearance } from '@/theme';
 
 const APPEARANCE_LABELS: Record<Appearance, string> = { system: 'Automatic', light: 'Light', dark: 'Dark' };
 
-/** Settings: how the app looks and the account. Opened from the gear on the Profile (You tab), which keeps the person stuff. */
+/** Settings: how the app looks and the account (log out, delete account). Opened from the gear on the Profile (You tab), which keeps the person stuff. */
 export default function SettingsScreen() {
   const t = useTheme();
   const router = useRouter();
   const data = useData();
   const { data: me, error, loading, refetch } = useMe();
   const { appearance, setAppearance } = useAppearance();
+  // Delete account is two steps: the link opens a confirm card, and only its button deletes.
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  async function deleteAccount() {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await data.deleteAccount();
+      router.replace('/welcome');
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : 'Could not delete your account. Try again.');
+      setDeleting(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -60,6 +77,29 @@ export default function SettingsScreen() {
           }}
         />
       </Card>
+
+      {confirmingDelete ? (
+        <Card variant="outline" style={{ padding: t.spacing.xxl, gap: t.spacing.lg }}>
+          <Text variant="label">Delete your account?</Text>
+          <Text variant="small" color="muted">
+            Your profile, email and password are removed and you are logged out. Duels you are in now end, and your friends win them. Friends
+            keep the duels you had together, where you show as “Deleted user”. This can’t be undone.
+          </Text>
+          {deleteError ? (
+            <Text variant="caption" color="maroonBright">
+              {deleteError}
+            </Text>
+          ) : null}
+          <Button label="Delete my account" loading={deleting} disabled={deleting} onPress={deleteAccount} />
+          <Button label="Keep my account" variant="soft" disabled={deleting} onPress={() => setConfirmingDelete(false)} />
+        </Card>
+      ) : (
+        <Pressable accessibilityRole="button" onPress={() => setConfirmingDelete(true)} hitSlop={8} style={{ alignSelf: 'center' }}>
+          <Text variant="labelMedium" color="maroonBright">
+            Delete account
+          </Text>
+        </Pressable>
+      )}
     </Screen>
   );
 }

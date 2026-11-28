@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.models import Checkin, Duel, RestDay, User
+from app.models import Checkin, Duel, EmailCode, RestDay, User
 from app.progression import (
     TIERS,
     XP_PER_CHECKIN,
@@ -80,6 +80,8 @@ def _iso(dt: datetime | None) -> str | None:
 BIO_MAX = 160  # characters, after trimming
 INTERESTS_MAX = 12
 AVATAR_MAX = 32  # characters
+CITY_MAX = 60  # characters, after trimming
+DELETED_NAME = "Deleted user"  # how someone who deleted their account shows up in their friends' duels
 _INTEREST_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 
 
@@ -110,6 +112,40 @@ def update_profile(user: User, provided: dict) -> None:
         if len(avatar) > AVATAR_MAX:
             raise DomainError("That avatar is not valid.", status=422)
         user.avatar = avatar or None
+    if "city" in provided:
+        city = " ".join((provided["city"] or "").split())
+        if len(city) > CITY_MAX:
+            raise DomainError(f"Keep your city under {CITY_MAX} characters.", status=422)
+        user.city = city or None
+
+
+def display_name(user: User) -> str:
+    return DELETED_NAME if user.deleted_at is not None else user.name
+
+
+def delete_account(db: Session, user: User) -> None:
+    """Delete my account. Duels my friends had with me stay (they show me as "Deleted user"); everything personal goes.
+    - pending invites I sent or received are deleted (nobody can accept them any more)
+    - active and paused duels end as a forfeit by me, so the friend gets the win now instead of waiting for the end
+    - name, email, password and profile are wiped and my sign-up code is removed; the email can sign up again
+    The row itself stays because duels, check-ins and rest days point at it."""
+    for duel in duels_of(db, user):  # duels_of catches each duel up with the clock first
+        if duel.status == "pending":
+            db.delete(duel)
+        elif duel.status in ("active", "paused"):
+            finish(duel, forfeited_by=_side(duel, user))
+    code = db.get(EmailCode, user.id)
+    if code is not None:
+        db.delete(code)
+    user.name = ""
+    user.email = None
+    user.password_hash = None
+    user.email_verified_at = None
+    user.bio = None
+    user.interests = None
+    user.avatar = None
+    user.city = None
+    user.deleted_at = utcnow()
 
 
 def clean_goal(goal: str | None) -> str | None:
@@ -195,7 +231,9 @@ def make_code(db: Session) -> str:
 
 
 def person_for(user: User, viewer_id: str | None) -> PersonOut:
-    return PersonOut(id=user.id, name=user.name, tone="you" if user.id == viewer_id else "opponent")
+    return PersonOut(
+        id=user.id, name=display_name(user), tone="you" if user.id == viewer_id else "opponent", deleted=user.deleted_at is not None
+    )
 
 
 def _other_id(duel: Duel, viewer_id: str | None) -> str | None:
@@ -371,6 +409,7 @@ def search_users(db: Session, user: User, query: str, limit: int = 10) -> list[U
         .where(
             User.id != user.id,
             User.email.is_not(None),
+            User.deleted_at.is_(None),
             or_(func.lower(User.name).contains(q, autoescape=True), func.lower(User.email).startswith(q, autoescape=True)),
         )
         .order_by(func.lower(User.name), User.id)
@@ -430,6 +469,8 @@ def create_duel(
         friend = db.get(User, friend_id)
         if friend is None:
             raise DomainError("We couldn’t find that person.", status=404)
+        if friend.deleted_at is not None:
+            raise DomainError("This person deleted their account, so they can’t be challenged.", status=409)
         if friend.id == user.id:
             raise DomainError("You can’t challenge yourself.")
 
@@ -719,7 +760,7 @@ def groups_for(db: Session, user: User) -> GroupsOut:
     board = []
     for uid in ids:
         person = db.get(User, uid)
-        board.append(LeaderRowOut(id=uid, name=person.name, tone="you" if uid == user.id else "opponent", wins=wins[uid], is_you=uid == user.id))
+        board.append(LeaderRowOut(id=uid, name=display_name(person), tone="you" if uid == user.id else "opponent", wins=wins[uid], is_you=uid == user.id))
     board.sort(key=lambda r: (-r.wins, r.name))
     ordered = sorted(rivals.values(), key=lambda r: (-r.active, -r.duels, r.person.name))
     return GroupsOut(rivals=ordered, leaderboard=board)

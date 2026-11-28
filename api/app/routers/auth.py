@@ -23,6 +23,7 @@ def _me(user: User) -> MeOut:
         bio=user.bio,
         interests=logic.interests_of(user),
         avatar=user.avatar,
+        city=user.city,
     )
 
 
@@ -87,7 +88,15 @@ def me(user: User = Depends(current_user)) -> MeOut:
 
 @router.patch("/me", response_model=MeOut)
 def update_me(body: ProfileIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> MeOut:
-    """Edit profile: bio, interests and avatar. Only the fields sent are changed."""
+    """Edit profile: bio, interests, avatar and city. Only the fields sent are changed."""
     logic.update_profile(user, {name: getattr(body, name) for name in body.model_fields_set})
     db.commit()
     return _me(user)
+
+
+@router.delete("/me", status_code=204)
+def delete_me(user: User = Depends(current_user), db: Session = Depends(get_db)) -> None:
+    """Delete my account (the app asks first). Friends keep their duels with me, shown as "Deleted user"; my token stops
+    working. Rules: logic.delete_account."""
+    logic.delete_account(db, user)
+    db.commit()

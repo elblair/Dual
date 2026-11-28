@@ -12,6 +12,8 @@ export interface Me {
   interests: string[];
   /** Id of a preset avatar, or null for the default initial. */
   avatar: string | null;
+  /** Free text, optional ("Boulder, CO"). */
+  city: string | null;
 }
 
 /** Edit profile: only the fields you send change; null (or an empty text) clears one. */
@@ -19,6 +21,7 @@ export interface ProfileInput {
   bio?: string | null;
   interests?: string[];
   avatar?: string | null;
+  city?: string | null;
 }
 
 export interface Person {
@@ -26,6 +29,8 @@ export interface Person {
   name: string;
   /** Avatar color: 'you' is blue, everyone else maroon. */
   tone: 'you' | 'opponent' | 'neutral';
+  /** True when this person deleted their account: the API sends the name "Deleted user" and they can't be challenged again. */
+  deleted: boolean;
 }
 
 export type DuelStatus = 'pending' | 'active' | 'paused' | 'finished';

@@ -136,6 +136,11 @@ export function createApiSource(baseUrl: string): DataSource {
     },
 
     updateProfile: (input) => mutate<Me>('PATCH', '/me', input),
+    async deleteAccount() {
+      await request<null>('DELETE', '/me');
+      await setToken(null);
+      notify();
+    },
 
     searchUsers: (query) => request<UserHit[]>('GET', `/users/search?q=${encodeURIComponent(query.trim())}`),
 
