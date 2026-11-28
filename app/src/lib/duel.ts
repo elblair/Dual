@@ -15,7 +15,19 @@ export const restingToday = (d: Duel) => d.myRestDays.includes(d.today);
 /** A weekly or "N times a week" duel counts check-ins, not days: it has slots, and the days between are free. */
 export const countsSlots = (d: Duel) => d.frequency !== 'daily';
 export const allCheckInsDone = (d: Duel) => d.myDays.length >= d.slots;
-export const needsCheckIn = (d: Duel) => isLive(d) && !checkedInToday(d) && !restingToday(d) && !allCheckInsDone(d);
+/** Check-ins due in each week (from the start) of a weekly or N-times-a-week duel; a last partial week allows no more
+ *  than its days. Mirrors week_quotas in api/app/logic.py. */
+export function weekQuotas(d: Duel): number[] {
+  const perWeek = d.frequency === 'weekly' ? 1 : d.frequency === 'perWeek' ? d.timesPerWeek ?? 0 : 0;
+  return Array.from({ length: Math.ceil(d.lengthDays / 7) }, (_, w) => Math.min(perWeek, d.lengthDays - w * 7, 7));
+}
+/** This week's check-ins are all done (only for weekly / N-times-a-week duels; a daily duel is one a day). */
+export function weekDone(d: Duel): boolean {
+  if (!countsSlots(d)) return false;
+  const week = Math.floor(d.today / 7);
+  return d.myDays.filter((day) => Math.floor(day / 7) === week).length >= (weekQuotas(d)[week] ?? 0);
+}
+export const needsCheckIn = (d: Duel) => isLive(d) && !checkedInToday(d) && !restingToday(d) && !allCheckInsDone(d) && !weekDone(d);
 
 /** Green when tied or ahead, maroon when behind. */
 export function scoreColor(d: Duel): ColorName {

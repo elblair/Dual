@@ -194,14 +194,26 @@ def clean_settings(s: DuelSettings) -> DuelSettings:
     return DuelSettings(s.frequency, s.times_per_week, s.verification, s.mode, unit, s.target)
 
 
-def slots_of(duel: Duel) -> int:
-    """How many check-ins a player can make in the duel: one per day (daily), one in total (weekly) or N (perWeek).
-    These are the dots. A duel is one week long, so "per week" and "in the duel" are the same count."""
+def per_week_of(duel: Duel) -> int | None:
+    """Check-ins allowed in each week: 1 (weekly), N (perWeek), or None for a daily duel (one a day instead)."""
     if duel.frequency == "weekly":
         return 1
     if duel.frequency == "perWeek" and duel.times_per_week:
         return duel.times_per_week
-    return duel.length_days
+    return None
+
+
+def week_quotas(duel: Duel) -> list[int]:
+    """Check-ins due in each week of a weekly or N-times-a-week duel. Weeks count from the start (days 0-6, 7-13, ...);
+    a last partial week allows no more check-ins than it has days (a 10-day duel 5 times a week: [5, 3])."""
+    per_week = per_week_of(duel) or 0
+    return [min(per_week, min(7, duel.length_days - start)) for start in range(0, duel.length_days, 7)]
+
+
+def slots_of(duel: Duel) -> int:
+    """How many check-ins a player can make in the whole duel (the dots): one per day when daily, otherwise the sum of the
+    weekly quotas (a 30-day duel 3 times a week: 3 + 3 + 3 + 3 + 2 = 14)."""
+    return duel.length_days if per_week_of(duel) is None else sum(week_quotas(duel))
 
 
 def settings_of(duel: Duel) -> DuelSettings:
@@ -554,6 +566,10 @@ def check_in(db: Session, duel: Duel, user: User) -> Duel:
         raise DomainError("You took a rest day today.")
     if sum(1 for c in duel.checkins if c.user_id == user.id) >= slots_of(duel):
         raise DomainError("You have done all your check-ins for this duel.")
+    if per_week_of(duel) is not None:
+        week = duel.today // 7
+        if sum(1 for c in duel.checkins if c.user_id == user.id and c.day_index // 7 == week) >= week_quotas(duel)[week]:
+            raise DomainError("You have done all your check-ins for this week.")
     duel.checkins.append(
         Checkin(user_id=user.id, day_index=duel.today, confirmed=False, minutes=duel.minutes, note="", created_at=utcnow())
     )
@@ -644,11 +660,17 @@ def _streak(duel: Duel, user_id: str) -> int:
         return 0
     days = {c.day_index for c in duel.checkins if c.user_id == user_id}
     if duel.frequency != "daily":
-        # Days off are part of the plan here, so a streak is the check-ins made, kept only while the rest can still be done:
-        # the days left (today included, if not checked in) must be enough for the check-ins still owed.
-        done = len(days)
-        days_left = duel.length_days - duel.today - (1 if duel.today in days else 0)
-        return done if slots_of(duel) - done <= days_left else 0
+        # Days off are part of the plan here, so a streak is the check-ins made, kept while every week's quota is met:
+        # each finished week must be complete, and this week's days left (today included, if not checked in) must be
+        # enough for the check-ins this week still owes.
+        quotas = week_quotas(duel)
+        week = min(duel.today // 7, len(quotas) - 1)
+        per_week_done = Counter(d // 7 for d in days)
+        if any(per_week_done[w] < quotas[w] for w in range(week)):
+            return 0
+        week_end = min((week + 1) * 7, duel.length_days)
+        days_left = week_end - duel.today - (1 if duel.today in days else 0)
+        return len(days) if quotas[week] - per_week_done[week] <= days_left else 0
     cursor = duel.today if duel.today in days else duel.today - 1
     run = 0
     while cursor >= 0 and cursor in days:

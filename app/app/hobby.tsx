@@ -30,6 +30,7 @@ export default function HobbyScreen() {
   const direct = !!chosen || via === 'text';
   const isCustom = hobby.id === CUSTOM_HOBBY_ID;
 
+  // Nobody gets here without an account: the first screen is sign up / log in.
   if (!me) return loading ? null : <Redirect href="/welcome" />;
 
   function next() {
@@ -52,7 +53,7 @@ export default function HobbyScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
           {chosen ? <Avatar name={chosen.name} tone="opponent" size="xs" /> : null}
           <Text variant="bodyStrong" color="muted">
-            {chosen ? `vs ${chosen.name}` : `vs a friend you'll invite by text`}
+            {chosen ? `vs ${chosen.name}` : 'vs a friend you’ll invite by text'}
           </Text>
         </View>
       ) : null}
@@ -72,6 +73,7 @@ export default function HobbyScreen() {
         lengthDays={lengthDays}
         onMinutes={setMinutes}
         onSave={(text) => {
+          // A number of minutes written in the text becomes the minutes logged per check-in.
           const m = minutesFromText(text) ?? minutes;
           setMinutes(m);
           setGoal(text === defaultGoal(hobby.id, m, customHobby ?? undefined) ? null : text);
@@ -98,7 +100,7 @@ export default function HobbyScreen() {
       ) : null}
       {waitingCode ? (
         <Text variant="caption" color="muted" align="center">
-          {'Not sent yet. Your invite code is '}{waitingCode}{': tap Send by text to share it again.'}
+          Not sent yet. Your invite code is {waitingCode}: tap Send by text to share it again.
         </Text>
       ) : null}
 

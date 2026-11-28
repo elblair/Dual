@@ -78,11 +78,11 @@ export function CategoryPicker({ value, onChange, multiple = false, showCustom, 
 
   return (
     <View style={{ gap: t.spacing.md }}>
-      <TextField label="Find a hobby" placeholder={'Try "piano" or "languages"'} value={query} onChangeText={setQuery} />
+      <TextField label="Find a hobby" placeholder="Try “piano” or “languages”" value={query} onChangeText={setQuery} />
 
       {searching ? (
         results.length === 0 ? (
-          <Text variant="small" color="muted">{`No hobbies match "${query.trim()}".`}</Text>
+          <Text variant="small" color="muted">{`No hobbies match “${query.trim()}”.`}</Text>
         ) : (
           results.map(({ category, hobbies }) => (
             <View key={category.id} style={{ gap: t.spacing.sm }}>

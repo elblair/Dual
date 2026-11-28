@@ -30,7 +30,7 @@ export function MetricInput({ unit, target, onUnit, onTarget }: MetricInputProps
           paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.s9 }}>
           <TextInput
             value={unit ?? ''}
-            onChangeText={(v) => onUnit(v.trim() || null)}
+            onChangeText={(v) => onUnit(v || null)}
             placeholder="unit (e.g. lbs)"
             placeholderTextColor={t.colors.muted}
             maxLength={24}
@@ -54,11 +54,6 @@ export function MetricInput({ unit, target, onUnit, onTarget }: MetricInputProps
           />
         </View>
       </View>
-      {unit && target ? (
-        <Text variant="caption" color="muted">Winner = most {unit} by the end</Text>
-      ) : unit ? (
-        <Text variant="caption" color="muted">Tracks {unit} per check-in</Text>
-      ) : null}
     </View>
   );
 }

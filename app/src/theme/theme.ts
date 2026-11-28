@@ -222,6 +222,8 @@ const sizes = {
   avatar: { xxs: 24, xs: 26, sm: 32, md: 40, header: 42, crew: 50, lg: 56, xl: 64, xxl: 72, hero: 92 },
   dot: { md: 14, lg: 18 },
   dotGap: 6,
+  dotsMax: 14, // more check-ins than this (a long duel) show as a bar with a count instead of dots
+  numberField: { days: 40, digit: 32 }, // small number inputs on the Hobby step (duel length, times a week)
   backButton: 40,
   radio: 22,
   icon: { badge: 13, xs: 14, copy: 15, sm: 16, md: 18, back: 19, lg: 20, xl: 22, plus: 26, flame: 30, hero: 52 },

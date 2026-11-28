@@ -76,7 +76,7 @@ export function FrequencyPicker({ frequency, timesPerWeek, onChange }: Frequency
               keyboardType="numeric"
               returnKeyType="done"
               maxLength={1}
-              style={[t.text.body, { color: t.colors.ink, width: 32, textAlign: 'center' }]}
+              style={[t.text.body, { color: t.colors.ink, width: t.sizes.numberField.digit, textAlign: 'center' }]}
             />
           </View>
           <Text variant="body" color="muted">times per week (2-6)</Text>

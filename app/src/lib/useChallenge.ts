@@ -34,7 +34,7 @@ export function useChallenge() {
   /** The text a friend gets (the invite code is added when it is sent). */
   const lengthLabel = lengthDays === 7 ? 'this week' : `for ${lengthDays} days`;
   const hobbyName = hobby.id === 'custom' ? (customHobby ?? 'my hobby') : hobby.phrase;
-  const message = `I'm ${hobby.id === 'custom' ? 'doing ' : ''}${hobbyName} ${minutes} min a day ${lengthLabel}. Dual me so I don't quit? ${hobby.emoji}`;
+  const message = `I’m ${hobby.id === 'custom' ? 'doing ' : ''}${hobbyName} ${minutes} min a day ${lengthLabel}. Dual me so I don’t quit? ${hobby.emoji}`;
 
   async function send(friend: PickedFriend | null) {
     if (sending) return;

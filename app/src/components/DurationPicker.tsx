@@ -115,7 +115,7 @@ export function DurationPicker({ value, onChange }: DurationPickerProps) {
               t.text.body,
               {
                 color: error ? t.colors.maroonBright : t.colors.ink,
-                width: 40,
+                width: t.sizes.numberField.days,
                 textAlign: 'center',
               },
             ]}

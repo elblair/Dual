@@ -89,10 +89,11 @@ export default function DuelScreen() {
             <Text variant="smallStrong">{duel.opponent ? friendName(duel) : 'Not joined yet'}</Text>
           </View>
         </View>
-        <View style={{ alignItems: 'center', gap: t.spacing.sm }}>
+        <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: t.spacing.sm }}>
           <Dots days={myDayStates(duel)} tone="you" size="lg" />
           <Dots days={theirDayStates(duel)} tone="opponent" size="lg" />
-          {countsSlots(duel) ? null : (
+          {/* Weekday letters line up under one row of daily dots, so only for a duel of a week or less. */}
+          {countsSlots(duel) || duel.lengthDays > 7 ? null : (
             <View style={{ flexDirection: 'row', gap: t.sizes.dotGap }}>
               {letters.map((letter, i) => (
                 <View key={i} style={{ width: t.sizes.dot.lg, alignItems: 'center' }}>
