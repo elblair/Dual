@@ -62,7 +62,7 @@ export default function TodayScreen() {
       : live.length > 0
         ? 'You’re all checked in for today'
         : 'Start or accept a duel to keep it going';
-  const crew = groups?.rivals ?? [];
+  const crew = (groups?.rivals ?? []).filter((r) => !r.person.deleted); // a deleted account can't be challenged
   const recap = recapNumbers(stats?.recentCheckIns ?? []);
 
   /** Run a button action and show its error (for example "Can’t reach the server") instead of swallowing it. */

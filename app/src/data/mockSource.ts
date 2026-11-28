@@ -1,4 +1,4 @@
-import { easierMinutes } from './catalog';
+import { CITY_MAX, easierMinutes } from './catalog';
 import type { DataSource } from './source';
 import type { CreateDuelInput, Duel, Groups, Me, Person, ProfileInput, Stats, UserHit } from './types';
 
@@ -23,12 +23,12 @@ export function createMockSource(): DataSource {
   let duels: Duel[] = [];
   let seq = 1;
   let users = 1;
-  const accounts: { id: string; name: string; email: string; password: string; verified: boolean; profile: Pick<Me, 'bio' | 'interests' | 'avatar'> }[] = [];
+  const accounts: { id: string; name: string; email: string; password: string; verified: boolean; profile: Pick<Me, 'bio' | 'interests' | 'avatar' | 'city'> }[] = [];
   const listeners = new Set<() => void>();
 
   const notify = () => listeners.forEach((l) => l());
   const fail = (msg: string) => Promise.reject(new Error(msg));
-  const self = (): Person => ({ id: me!.id, name: me!.name, tone: 'you' });
+  const self = (): Person => ({ id: me!.id, name: me!.name, tone: 'you', deleted: false });
 
   function find(id: string): Duel {
     const d = duels.find((x) => x.id === id);
@@ -64,7 +64,7 @@ export function createMockSource(): DataSource {
       unit: input.unit ?? null,
       target: input.target ?? null,
       status: 'pending',
-      opponent: friend ? { id: friend.id, name: friend.name, tone: 'opponent' } : null,
+      opponent: friend ? { id: friend.id, name: friend.name, tone: 'opponent', deleted: false } : null,
       creator: self(),
       viewerIsCreator: true,
       inviteCode: makeCode(new Set(duels.map((d) => d.inviteCode ?? ''))),
@@ -101,7 +101,7 @@ export function createMockSource(): DataSource {
     register({ name, email, password }) {
       if (accounts.some((a) => a.email === email)) return fail('That email already has an account. Try logging in.');
       const id = `u${users++}`;
-      const profile = { bio: null, interests: [], avatar: null };
+      const profile = { bio: null, interests: [], avatar: null, city: null };
       accounts.push({ id, name, email, password, verified: false, profile });
       return start({ id, name, email, emailVerified: false, ...profile });
     },
@@ -138,9 +138,24 @@ export function createMockSource(): DataSource {
       }
       if ('interests' in input) next.interests = [...new Set((input.interests ?? []).map((i) => i.trim().toLowerCase()))].filter(Boolean).slice(0, 12);
       if ('avatar' in input) next.avatar = input.avatar?.trim() || null;
+      if ('city' in input) {
+        const city = (input.city ?? '').split(/\s+/).filter(Boolean).join(' ');
+        if (city.length > CITY_MAX) return fail(`Keep your city under ${CITY_MAX} characters.`);
+        next.city = city || null;
+      }
       const account = accounts.find((a) => a.id === me!.id);
-      if (account) account.profile = { bio: next.bio, interests: next.interests, avatar: next.avatar };
+      if (account) account.profile = { bio: next.bio, interests: next.interests, avatar: next.avatar, city: next.city };
       return start(next);
+    },
+    // The mock has only one person, so there are no friends' duels to keep: the account and its duels just go.
+    deleteAccount() {
+      if (!me) return fail('Please sign in.');
+      const id = me.id;
+      accounts.splice(accounts.findIndex((a) => a.id === id), 1);
+      me = null;
+      duels = [];
+      notify();
+      return Promise.resolve();
     },
 
     searchUsers(query): Promise<UserHit[]> {

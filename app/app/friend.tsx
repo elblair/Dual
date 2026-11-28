@@ -39,7 +39,7 @@ export default function FriendScreen() {
     if (friendFirst) setFriend(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [friendFirst]);
-  const recent = groups?.rivals ?? [];
+  const recent = (groups?.rivals ?? []).filter((r) => !r.person.deleted); // a deleted account can't be challenged
 
   useEffect(() => {
     if (q.length < 2) {

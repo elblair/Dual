@@ -21,7 +21,7 @@ export default function ResultScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: duel, error: duelError, loading, refetch } = useDuel(id);
   const { data: me } = useMe();
-  const [next, setNext] = useState<Next>('rematch');
+  const [picked, setNext] = useState<Next>('rematch');
   const [error, setError] = useState('');
 
   if (loading) {
@@ -59,11 +59,14 @@ export default function ResultScreen() {
       ? `${opp} waved the white flag.`
       : `You practiced ${a} ${a === 1 ? 'day' : 'days'}, ${opp} practiced ${b}.`;
 
-  const options: { key: Next; icon: LucideIcon; title: string; sub: string }[] = [
+  const allOptions: { key: Next; icon: LucideIcon; title: string; sub: string }[] = [
     { key: 'rematch', icon: RefreshCw, title: 'Rematch', sub: `Same goal: ${goalText(duel)}` },
     { key: 'easier', icon: Trophy, title: 'Easier win', sub: `${easierGoalFor(duel)}, same friend` },
     { key: 'new', icon: Users, title: 'New friend', sub: 'Challenge someone else' },
   ];
+  // Someone who deleted their account can't get a rematch: only "New friend" is left.
+  const options = duel.opponent?.deleted ? allOptions.filter((o) => o.key === 'new') : allOptions;
+  const next = options.some((o) => o.key === picked) ? picked : options[0].key;
   const buttonLabel = next === 'rematch' ? 'Send rematch' : next === 'easier' ? 'Send the easier dual' : 'Pick a friend';
 
   async function go() {

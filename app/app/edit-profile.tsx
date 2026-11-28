@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { BackButton, Button, CategoryPicker, ErrorView, LoadingView, Screen, Text, TextField } from '@/components';
 import { useData, useMe, type Me } from '@/data';
-import { BIO_MAX, INTERESTS_MAX } from '@/data/catalog';
+import { BIO_MAX, CITY_MAX, INTERESTS_MAX } from '@/data/catalog';
 import { useTheme } from '@/theme';
 
 /** The form itself, shown once the person is loaded so the fields start from what is saved. */
@@ -12,6 +12,7 @@ function EditProfileForm({ me }: { me: Me }) {
   const router = useRouter();
   const data = useData();
   const [bio, setBio] = useState(me.bio ?? '');
+  const [city, setCity] = useState(me.city ?? '');
   const [interests, setInterests] = useState(me.interests);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +21,7 @@ function EditProfileForm({ me }: { me: Me }) {
     setSaving(true);
     setError(null);
     try {
-      await data.updateProfile({ bio, interests });
+      await data.updateProfile({ bio, city, interests });
       router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save. Try again.');
@@ -42,6 +43,8 @@ function EditProfileForm({ me }: { me: Me }) {
         </Text>
       </View>
 
+      <TextField label="City" placeholder="Where you live (optional)" value={city} onChangeText={setCity} maxLength={CITY_MAX} autoCapitalize="words" />
+
       <View style={{ gap: t.spacing.md }}>
         <Text variant="label">Interests</Text>
         <Text variant="caption" color="muted">
@@ -62,7 +65,7 @@ function EditProfileForm({ me }: { me: Me }) {
   );
 }
 
-/** Edit profile: bio and interests. (The avatar picker comes with its own ticket.) */
+/** Edit profile: bio, city and interests. (The avatar picker comes with its own ticket.) */
 export default function EditProfileScreen() {
   const { data: me, error, loading, refetch } = useMe();
   if (loading) {
