@@ -26,7 +26,7 @@ async function copyText(text: string) {
 export function useChallenge() {
   const data = useData();
   const router = useRouter();
-  const { hobby, minutes, goal, customHobby, frequency, timesPerWeek, unit, target, lengthDays, verification, mode, reset } = useOnboarding();
+  const { hobby, minutes, goal, customHobby, frequency, timesPerWeek, unit, target, lengthDays, stake, verification, mode, reset } = useOnboarding();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   /** Set when the share sheet was cancelled (iOS reports it): the code exists but was not sent, so we stay on the screen. */
@@ -65,6 +65,7 @@ export function useChallenge() {
         friendId: friend?.id ?? null,
         lengthDays,
         findPartner,
+        stake: mode === 'compete' ? stake : 0,
       });
       if (!friend && !findPartner) {
         const full = `${message}\nOpen Dual and enter the code ${duel.inviteCode}`;

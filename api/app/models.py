@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, false, Float, ForeignKey, Integer, LargeBinary, String, UniqueConstraint
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -25,6 +25,8 @@ class User(Base):
     city: Mapped[str | None] = mapped_column(String(60), nullable=True)
     # Settings > "Show me on Explore": suggested to others and my live duals in the Explore feed. On by default.
     show_on_explore: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    # Settings > "Show me on habit leaderboards": off = I still count as a member, but others don't see my row.
+    show_on_habits: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     # The trophy I wear as my title (progression.TROPHIES id), shown under my name. None = no title.
     title: Mapped[str | None] = mapped_column(String(32), nullable=True)
     # Set when the person deleted their account. The row stays so the duels their friends had with them keep their history;
@@ -78,6 +80,9 @@ class Duel(Base):
     creator_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     # Set when a specific person was invited, or when someone accepted a code. None for an open invite.
     opponent_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    # Coins each player bet on themselves (0 = no bet): win and get as many more, lose and lose them (shop.coins_earned).
+    creator_stake: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    opponent_stake: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # "Search for a partner": posted on Explore for anyone to accept (only while nobody is invited by name).
     find_partner: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # The code a friend enters to accept (kept after acceptance so a duel can be found by it).
@@ -172,4 +177,21 @@ class HabitCheckin(Base):
     habit_id: Mapped[str] = mapped_column(String(32), index=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     day: Mapped[date] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class DuelMessage(Base):
+    """A chat message between the two players of a duel. kind "proposal" asks to change the duel (change + value); the
+    other player accepts or declines it (status)."""
+
+    __tablename__ = "duel_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    duel_id: Mapped[int] = mapped_column(ForeignKey("duels.id"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    text: Mapped[str] = mapped_column(String(500), default="")
+    kind: Mapped[str] = mapped_column(String(16), default="text")  # text | proposal
+    change: Mapped[str | None] = mapped_column(String(16), nullable=True)  # pause | minutes | length
+    value: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str | None] = mapped_column(String(16), nullable=True)  # open | accepted | declined
     created_at: Mapped[datetime] = mapped_column(DateTime)

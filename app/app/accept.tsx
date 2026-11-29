@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Avatar, BackButton, Card, ErrorView, LoadingView, Screen, Text, VerificationAnswer } from '@/components';
-import { useDuelByCode, useMe } from '@/data';
+import { useDuelByCode, useMe, useShop } from '@/data';
 import { MODES, VERIFICATIONS } from '@/data/catalog';
 import { goalText, hobbyLabel, scoringText } from '@/lib/duel';
 import { useOnboarding } from '@/state/onboarding';
@@ -19,6 +19,7 @@ export default function AcceptScreen() {
   const { data: duel, error: duelError, loading: duelLoading, refetch } = useDuelByCode(code);
   const { data: me, loading: meLoading } = useMe();
   const { pendingCode, setPendingCode } = useOnboarding();
+  const { data: shop } = useShop();
 
   // Signed out: sign up or log in first. The code is kept and Accept comes back to it afterwards.
   const signedOut = !meLoading && !me && !!code;
@@ -49,6 +50,7 @@ export default function AcceptScreen() {
     ['Goal', goalText(duel)],
     ['Length', `${duel.lengthDays} days, starts when you accept`],
     ['Check-ins', VERIFICATIONS[duel.verification].label],
+    ...(duel.theirStake > 0 && duel.mode === 'compete' ? ([['Bet', `${duel.theirStake} coins each, if you match it`]] as [string, string][]) : []),
   ];
   // The mode, so the friend knows what they agree to (Compete has a winner, Together doesn't).
   const scoring = scoringText(duel);
@@ -97,6 +99,7 @@ export default function AcceptScreen() {
         ))}
       </Card>
 
+
       <View style={{ flex: 1 }} />
 
       {ownInvite ? (
@@ -104,11 +107,11 @@ export default function AcceptScreen() {
           This is your own invite. Send the code to a friend so they can accept it.
         </Text>
       ) : null}
-      {/* Accept the check-in method, or suggest another (it goes back to the challenger). */}
+      {/* Accept the check-in method (and match a bet), or suggest another (it goes back to the challenger). */}
       <Text variant="small" color="muted" align="center">
         {VERIFICATIONS[duel.verification].detail}
       </Text>
-      <VerificationAnswer duel={duel} otherName={challenger.name} disabled={ownInvite} onAccepted={() => router.replace('/today')} />
+      <VerificationAnswer duel={duel} otherName={challenger.name} disabled={ownInvite} coins={shop?.coins} onAccepted={() => router.replace('/today')} />
     </Screen>
   );
 }

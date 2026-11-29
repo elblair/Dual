@@ -1,6 +1,6 @@
 import { AMOUNT_MAX, CITY_MAX, easierMinutes } from './catalog';
 import type { DataSource } from './source';
-import type { CreateDuelInput, Duel, Explore, Groups, Habit, HabitDetail, Me, Person, Photo, ProfileInput, Shop, Stats, UserHit } from './types';
+import type { CreateDuelInput, Duel, Explore, Groups, Habit, HabitDetail, Me, Message, Person, Photo, Profile, ProfileInput, Shop, Stats, UserHit } from './types';
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -33,7 +33,7 @@ export function createMockSource(): DataSource {
   let duels: Duel[] = [];
   let seq = 1;
   let users = 1;
-  const accounts: { id: string; name: string; email: string; password: string; verified: boolean; profile: Pick<Me, 'bio' | 'interests' | 'avatar' | 'city' | 'showOnExplore' | 'titleId' | 'title'> }[] = [];
+  const accounts: { id: string; name: string; email: string; password: string; verified: boolean; profile: Pick<Me, 'bio' | 'interests' | 'avatar' | 'city' | 'showOnExplore' | 'showOnHabits' | 'titleId' | 'title'> }[] = [];
   const listeners = new Set<() => void>();
   /** Photo check-ins, by `${duelId}:${day}` (only mine: the mock has no friend). */
   const photos = new Map<string, Photo>();
@@ -86,6 +86,8 @@ export function createMockSource(): DataSource {
       viewerIsCreator: true,
       inviteCode: makeCode(new Set(duels.map((d) => d.inviteCode ?? ''))),
       findPartner: !friend && !!input.findPartner,
+      myStake: 0, // bets need coins, and coins need the server
+      theirStake: 0,
       startedAt: null,
       today: 0,
       myDays: [],
@@ -155,7 +157,7 @@ export function createMockSource(): DataSource {
     register({ name, email, password }) {
       if (accounts.some((a) => a.email === email)) return fail('That email already has an account. Try logging in.');
       const id = `u${users++}`;
-      const profile = { bio: null, interests: [], avatar: null, city: null, showOnExplore: true, titleId: null, title: null };
+      const profile = { bio: null, interests: [], avatar: null, city: null, showOnExplore: true, showOnHabits: true, titleId: null, title: null };
       accounts.push({ id, name, email, password, verified: false, profile });
       return start({ id, name, email, emailVerified: false, ...profile });
     },
@@ -205,7 +207,8 @@ export function createMockSource(): DataSource {
       }
       const account = accounts.find((a) => a.id === me!.id);
       if (input.showOnExplore !== undefined) next.showOnExplore = input.showOnExplore;
-      if (account) account.profile = { bio: next.bio, interests: next.interests, avatar: next.avatar, city: next.city, showOnExplore: next.showOnExplore, titleId: next.titleId, title: next.title };
+      if (input.showOnHabits !== undefined) next.showOnHabits = input.showOnHabits;
+      if (account) account.profile = { bio: next.bio, interests: next.interests, avatar: next.avatar, city: next.city, showOnExplore: next.showOnExplore, showOnHabits: next.showOnHabits, titleId: next.titleId, title: next.title };
       return start(next);
     },
     // The mock has only one person, so there are no friends' duels to keep: the account and its duels just go.
@@ -376,8 +379,15 @@ export function createMockSource(): DataSource {
       });
     },
     // The mock has no shop catalog (it lives in the API), so nothing is for sale and every piece is free.
-    getShop: (): Promise<Shop> => Promise.resolve({ coins: 0, tier: 'Bronze', items: [] }),
+    getShop: (): Promise<Shop> =>
+      Promise.resolve({ coins: 0, tier: 'Bronze', items: [], rates: { checkIn: 0, finishedDuel: 0, duelWon: 0, trophy: 0, habitCheckIn: 0, stakes: [0] } }),
     buyItem: () => fail('The shop needs the server.'),
+    // Photos, chat, proposals and profiles need the other person, so the one-person mock has none of them.
+    getMessages: (): Promise<Message[]> => Promise.resolve([]),
+    sendMessage: () => fail('Chat needs the server.'),
+    propose: () => fail('Suggestions need the server.'),
+    answerProposal: () => fail('Suggestions need the server.'),
+    getProfile: (): Promise<Profile> => fail('Profiles need the server.'),
     // Community habits are a catalog in the API with real members; the one-person mock has none.
     getHabits: (): Promise<Habit[]> => Promise.resolve([]),
     getHabit: (): Promise<HabitDetail> => fail('Habits need the server.'),

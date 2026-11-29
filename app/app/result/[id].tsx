@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronRight, RefreshCw, Trophy, Users, type LucideIcon } from 'lucide-react-native';
-import { Button, Card, ErrorView, LoadingView, PlayerRow, Screen, Text, TotalBar } from '@/components';
-import { useData, useDuel, useMe } from '@/data';
+import { Button, Card, CoinToast, Confetti, ErrorView, LoadingView, PlayerRow, Screen, Text, TotalBar } from '@/components';
+import { useData, useDuel, useMe, useShop } from '@/data';
 import { amountText, easierGoalFor, formatAmount, friendName, goalText, hobbyLabel, isTogether, myDayStates, myScore, teamTotal, theirDayStates, theirScore, totalRows } from '@/lib/duel';
 import { duelHref } from '@/lib/routes';
 import { useOnboarding } from '@/state/onboarding';
@@ -20,6 +20,7 @@ export default function ResultScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: duel, error: duelError, loading, refetch } = useDuel(id);
   const { data: me } = useMe();
+  const { data: shop } = useShop();
   const [picked, setNext] = useState<Next>('rematch');
   const [error, setError] = useState('');
 
@@ -82,6 +83,12 @@ export default function ResultScreen() {
         ? `You logged ${amountText(a, duel.unit)}, ${opp} logged ${amountText(b, duel.unit)}.`
         : `You practiced ${a} ${a === 1 ? 'day' : 'days'}, ${opp} practiced ${b}.`;
 
+  // coins from this duel: finishing, winning, and my bet on myself (rates from the API)
+  const won = duel.result?.winner === 'me';
+  const tie = duel.result?.winner === 'tie';
+  const betResult = duel.myStake === 0 || tie || !duel.result?.winner ? 0 : won ? duel.myStake : -duel.myStake;
+  const earned = shop ? shop.rates.finishedDuel + (won ? shop.rates.duelWon : 0) + betResult : 0;
+
   const allOptions: { key: Next; icon: LucideIcon; title: string; sub: string }[] = [
     { key: 'rematch', icon: RefreshCw, title: 'Rematch', sub: `Same goal: ${goalText(duel)}` },
     { key: 'easier', icon: Trophy, title: isTogether(duel) ? 'Easier goal' : 'Easier win', sub: `${easierGoalFor(duel)}, same friend` },
@@ -125,6 +132,12 @@ export default function ResultScreen() {
         <Text variant="body" color="muted" align="center">
           {subtitle}
         </Text>
+        {shop ? <CoinToast amount={earned} play={duel.id} /> : null}
+        {duel.myStake > 0 ? (
+          <Text variant="caption" color="muted" align="center">
+            {tie ? `A tie: your ${duel.myStake}-coin bet comes back.` : won ? `Your bet paid off: +${duel.myStake} coins.` : `You lost your ${duel.myStake}-coin bet.`}
+          </Text>
+        ) : null}
       </View>
 
       <Card variant="surface" style={{ paddingHorizontal: t.spacing.s18, paddingVertical: t.spacing.xxl, gap: t.spacing.md }}>
@@ -191,6 +204,7 @@ export default function ResultScreen() {
         </Text>
       ) : null}
       <Button label={buttonLabel} onPress={go} />
+      <Confetti play={won ? duel.id : null} />
     </Screen>
   );
 }

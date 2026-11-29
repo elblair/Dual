@@ -1,18 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
-import { Check, Coins, Lock } from 'lucide-react-native';
-import { AvatarDoll, BackButton, Button, Card, ErrorView, LoadingView, PartThumb, Screen, Text, thumbColors } from '@/components';
+import { Check, Coins, Lock, ShoppingCart } from 'lucide-react-native';
+import { AvatarDoll, BackButton, Button, Card, Confetti, ErrorView, PartThumb, Pill, Screen, SkeletonScreen, Text, thumbColors } from '@/components';
 import { decodeLook, encodeLook, SECTIONS, STARTER_LOOK, wear, type Look, type Slot } from '@/avatar/look';
 import { PARTS } from '@/avatar/parts';
 import { buzz } from '@/lib/haptics';
+import { storage } from '@/lib/storage';
 import { useData, useMe, useShop, type Me, type Shop, type ShopItem } from '@/data';
 import { useTheme } from '@/theme';
 
 /** Shop sections, in the editor's order: every clothes and extras slot that has something for sale. */
+const SEEN_SHOP = 'dual.seen.shop';
+
 const SHOP_SLOTS = SECTIONS.filter((s) => s.key === 'clothes' || s.key === 'extras').flatMap((s) => s.slots);
 
-function ShopTile({ item, look, selected, onPress }: { item: ShopItem; look: Look; selected: boolean; onPress: () => void }) {
+function ShopTile({ item, look, selected, isNew, onPress }: { item: ShopItem; look: Look; selected: boolean; isNew: boolean; onPress: () => void }) {
   const t = useTheme();
   const tile = t.sizes.avatarOption;
   return (
@@ -37,6 +40,13 @@ function ShopTile({ item, look, selected, onPress }: { item: ShopItem; look: Loo
         }}
       >
         <PartThumb id={item.id} {...thumbColors(look, item.id)} size={tile - t.spacing.lg} />
+        {isNew ? (
+          <View style={{ position: 'absolute', top: -t.spacing.xs, right: -t.spacing.xs, paddingHorizontal: t.spacing.s6, paddingVertical: t.spacing.hairline, borderRadius: t.radii.pill, backgroundColor: t.colors.maroonBright }}>
+            <Text variant="microStrong" color="white">
+              New
+            </Text>
+          </View>
+        ) : null}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.hairline }}>
         {item.owned ? (
@@ -61,16 +71,59 @@ function ShopView({ me, shop }: { me: Me; shop: Shop }) {
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [bought, setBought] = useState<string | null>(null);
+  // "New": pieces unlocked since the last visit (remembered on the phone; the first visit only remembers)
+  const [fresh, setFresh] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    const unlocked = shop.items.filter((i) => i.unlocked).map((i) => i.id);
+    storage.get(SEEN_SHOP).then((seen) => {
+      if (seen !== null) {
+        const before = new Set(JSON.parse(seen) as string[]);
+        setFresh(new Set(unlocked.filter((id) => !before.has(id))));
+      }
+      storage.set(SEEN_SHOP, JSON.stringify(unlocked));
+    });
+    // only when the set of unlocked pieces changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shop.tier]);
   const picked = shop.items.find((i) => i.id === pickedId) ?? null;
   const pickedSlot = picked ? (PARTS[picked.id]?.slot as Slot | undefined) : undefined;
   // try it on: my avatar wearing the picked piece
-  const preview = picked && pickedSlot ? wear(myLook, pickedSlot, picked.id) : myLook;
+  // select several: the cart (unlocked pieces I don't own yet), all tried on together
+  const [selecting, setSelecting] = useState(false);
+  const [cart, setCart] = useState<string[]>([]);
+  const cartItems = shop.items.filter((i) => cart.includes(i.id));
+  const cartTotal = cartItems.reduce((sum, i) => sum + i.price, 0);
+  const wearAll = (look: Look, ids: string[]) => ids.reduce((l, id) => (PARTS[id] ? wear(l, PARTS[id].slot as Slot, id) : l), look);
+  const preview = selecting ? wearAll(myLook, cart) : picked && pickedSlot ? wear(myLook, pickedSlot, picked.id) : myLook;
   const wearing = picked && pickedSlot ? myLook.parts[pickedSlot] === picked.id : false;
 
   function pick(id: string) {
     buzz('tap');
     setMessage('');
+    if (selecting) {
+      const item = shop.items.find((i) => i.id === id);
+      if (!item || item.owned || !item.unlocked) return;
+      setCart((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
+      return;
+    }
     setPickedId((p) => (p === id ? null : id));
+  }
+
+  async function buyCart() {
+    setBusy(true);
+    setMessage('');
+    try {
+      for (const item of cartItems) await data.buyItem(item.id);
+      buzz('success');
+      setBought(`cart:${Date.now()}`);
+      setCart([]);
+      setSelecting(false);
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Could not buy everything. Try again.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function buy(item: ShopItem) {
@@ -79,6 +132,7 @@ function ShopView({ me, shop }: { me: Me; shop: Shop }) {
     try {
       await data.buyItem(item.id);
       buzz('success');
+      setBought(`${item.id}:${Date.now()}`);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Could not buy that. Try again.');
     } finally {
@@ -117,12 +171,41 @@ function ShopView({ me, shop }: { me: Me; shop: Shop }) {
       <Text variant="small" color="muted">
         Earn coins by checking in, finishing duels and earning trophies. New pieces unlock as you rank up: you're {shop.tier}.
       </Text>
+      <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
+        <Pill label="One at a time" tone={selecting ? 'soft' : 'maroon'} onPress={() => { setSelecting(false); setCart([]); }} style={{ flex: 1 }} />
+        <Pill label="Select several" icon={ShoppingCart} tone={selecting ? 'maroon' : 'soft'} onPress={() => { setSelecting(true); setPickedId(null); }} style={{ flex: 1 }} />
+      </View>
 
       <View style={{ alignItems: 'center', paddingVertical: t.spacing.lg, borderRadius: t.radii.lg, backgroundColor: t.colors.avatarStage }}>
         <AvatarDoll look={preview} width={t.sizes.avatarPreview} />
       </View>
 
-      {picked ? (
+      {selecting ? (
+        <Card variant="surface" style={{ gap: t.spacing.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
+            <ShoppingCart size={t.sizes.icon.lg} color={t.colors.ink} strokeWidth={2} />
+            <Text variant="bodyStrong" style={{ flex: 1 }}>
+              {cart.length === 0 ? 'Tap pieces to add them' : `${cart.length} in your cart`}
+            </Text>
+            <Coins size={t.sizes.icon.sm} color={t.colors.coin} strokeWidth={2} />
+            <Text variant="bodyStrong">{cartTotal}</Text>
+          </View>
+          {cart.length ? (
+            cartTotal > shop.coins ? (
+              <Text variant="small" color="muted" align="center">
+                You need {cartTotal - shop.coins} more coins for all of these.
+              </Text>
+            ) : (
+              <Button label={`Buy all for ${cartTotal} coins`} loading={busy} onPress={buyCart} />
+            )
+          ) : null}
+          {message ? (
+            <Text variant="caption" color="maroonBright" align="center">
+              {message}
+            </Text>
+          ) : null}
+        </Card>
+      ) : picked ? (
         <Card variant="surface" style={{ gap: t.spacing.md }}>
           {picked.owned ? (
             wearing ? (
@@ -163,12 +246,13 @@ function ShopView({ me, shop }: { me: Me; shop: Shop }) {
             <Text variant="label">{label}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.md }}>
               {items.map((item) => (
-                <ShopTile key={item.id} item={item} look={myLook} selected={item.id === pickedId} onPress={() => pick(item.id)} />
+                <ShopTile key={item.id} item={item} look={myLook} selected={selecting ? cart.includes(item.id) : item.id === pickedId} isNew={fresh.has(item.id) && !item.owned} onPress={() => pick(item.id)} />
               ))}
             </View>
           </View>
         );
       })}
+      <Confetti play={bought} />
     </Screen>
   );
 }
@@ -184,8 +268,8 @@ export default function ShopScreen() {
   const { data: shop, error, loading, refetch } = useShop();
   if (meLoading || loading) {
     return (
-      <Screen>
-        <LoadingView />
+      <Screen gap="loose">
+        <SkeletonScreen />
       </Screen>
     );
   }

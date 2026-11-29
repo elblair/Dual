@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { dataSource } from './dataSource';
 import type { DataSource } from './source';
-import type { Duel, Explore, Groups, Habit, HabitDetail, Me, Photo, Shop, Stats } from './types';
+import type { Duel, Explore, Groups, Habit, HabitDetail, Me, Message, Photo, Profile, Shop, Stats } from './types';
 
 const VersionContext = createContext(0);
 
@@ -25,6 +25,9 @@ export interface Query<T> {
   /** Fetch again now (pull-to-refresh). Resolves when the answer is in. */
   refetch: () => Promise<void>;
 }
+
+/** How often an open chat checks for new messages. */
+const CHAT_POLL_MS = 5000;
 
 function useQuery<T>(load: () => Promise<T>): Query<T> {
   const version = useContext(VersionContext);
@@ -92,6 +95,21 @@ export function useGroups(): Query<Groups> {
 
 export function useShop(): Query<Shop> {
   return useQuery(useCallback(() => dataSource.getShop(), []));
+}
+
+/** A duel's chat, refreshed every few seconds while the screen is open. */
+export function useMessages(duelId: string | undefined): Query<Message[]> {
+  const query = useQuery(useCallback(() => (duelId ? dataSource.getMessages(duelId) : Promise.resolve([])), [duelId]));
+  const { refetch } = query;
+  useEffect(() => {
+    const timer = setInterval(refetch, CHAT_POLL_MS);
+    return () => clearInterval(timer);
+  }, [refetch]);
+  return query;
+}
+
+export function useProfile(userId: string | undefined): Query<Profile> {
+  return useQuery(useCallback(() => (userId ? dataSource.getProfile(userId) : Promise.reject(new Error('No person'))), [userId]));
 }
 
 export function useHabits(): Query<Habit[]> {

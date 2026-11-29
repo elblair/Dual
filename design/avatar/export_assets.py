@@ -189,7 +189,8 @@ if os.path.exists(f'{NEWDIR}/new.json'):
         SLOTS[slot].append(f'new:{name}')
         pid = f'{slot}{n}'
         rec = {'id': pid, 'slot': slot, 'line': save(Image.open(f'{NEWDIR}/{name}_l.png'), f'{pid}_l')}
-        rec['fill'] = white_png(load_mask(f'{NEWDIR}/{name}_f.png'), f'{pid}_f')
+        if os.path.exists(f'{NEWDIR}/{name}_f.png'):  # line-only pieces (a nose) have no fill
+            rec['fill'] = white_png(load_mask(f'{NEWDIR}/{name}_f.png'), f'{pid}_f')
         if os.path.exists(f'{NEWDIR}/{name}_b.png'):
             rec['base'] = save(Image.open(f'{NEWDIR}/{name}_b.png'), f'{pid}_b')
         if os.path.exists(f'{NEWDIR}/{name}_i.png'):

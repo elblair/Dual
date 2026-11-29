@@ -30,6 +30,8 @@ class MeOut(CamelModel):
     city: str | None = None
     # Settings > "Show me on Explore" (people suggestions and the live duals feed).
     show_on_explore: bool = True
+    # Settings > "Show me on habit leaderboards".
+    show_on_habits: bool = True
     # The trophy I wear as my title (its id) and the title text shown under my name. None = no title.
     title_id: str | None = None
     title: str | None = None
@@ -120,6 +122,9 @@ class DuelOut(CamelModel):
     invite_code: str | None
     # Posted on Explore for anyone to accept ("Search for a partner").
     find_partner: bool = False
+    # Coins each side bet on themselves (0 = no bet).
+    my_stake: int = 0
+    their_stake: int = 0
     # When the duel started (None while pending).
     started_at: str | None
     today: int
@@ -148,6 +153,7 @@ class ProfileIn(CamelModel):
     avatar: str | None = Field(default=None, max_length=800)  # logic.AVATAR_MAX
     city: str | None = Field(default=None, max_length=1000)
     show_on_explore: bool | None = None
+    show_on_habits: bool | None = None
     # Wear an earned trophy as my title (its id), or null for none.
     title_id: str | None = Field(default=None, max_length=32)
 
@@ -181,6 +187,8 @@ class CreateDuelIn(CamelModel):
     length_days: int = Field(default=7, ge=1, le=365)
     # "Search for a partner": post it on Explore for anyone to accept (no friend_id).
     find_partner: bool = False
+    # Coins I bet on myself (progression.STAKES; compete duels only).
+    stake: int = 0
 
 
 class SuggestIn(CamelModel):
@@ -292,6 +300,10 @@ class OpenDuelOut(CamelModel):
     creator: PersonOut
     # When it was posted (ISO)
     posted_at: str
+    # To open it on the Accept screen (its rules and bet)
+    invite_code: str = ""
+    verification: str = "mutual"
+    stake: int = 0
 
 
 class ExploreOut(CamelModel):
@@ -386,6 +398,18 @@ class ShopOut(CamelModel):
     # My rank now
     tier: str
     items: list[ShopItemOut]
+    # How coins are earned (progression.py), for the "+10 coins" moments in the app
+    rates: "CoinRatesOut"
+
+
+class CoinRatesOut(CamelModel):
+    check_in: int
+    finished_duel: int
+    duel_won: int
+    trophy: int
+    habit_check_in: int
+    # The amounts you can bet on yourself
+    stakes: list[int]
 
 
 class HabitOut(CamelModel):
@@ -400,6 +424,13 @@ class HabitOut(CamelModel):
     my_streak: int
     # It suits one of my interests
     matches_interests: bool
+    # A few of the people in it (who show on habit leaderboards), for the faces on its card
+    faces: list[PersonOut] = []
+
+
+class AcceptIn(CamelModel):
+    # Coins I bet on myself when accepting (progression.STAKES; compete duels only).
+    stake: int = 0
 
 
 class HabitRowOut(CamelModel):
@@ -422,3 +453,47 @@ class HabitDetailOut(HabitOut):
 class HabitCheckinIn(CamelModel):
     # My local date (YYYY-MM-DD)
     day: str | None = Field(default=None, max_length=10)
+
+
+class MessageIn(CamelModel):
+    text: str = Field(min_length=1, max_length=500)
+
+
+class ProposalIn(CamelModel):
+    # pause: stop the clock (value unused) · minutes: a new daily goal · length: a new number of days
+    change: Literal["pause", "minutes", "length"]
+    value: int = Field(default=0, ge=0, le=365)
+
+
+class MessageOut(CamelModel):
+    id: str
+    # Who wrote it, from my side
+    mine: bool
+    name: str
+    text: str
+    kind: Literal["text", "proposal"]
+    change: str | None = None
+    value: int | None = None
+    # open | accepted | declined
+    status: str | None = None
+    # When (ISO)
+    at: str
+
+
+class ProfileOut(CamelModel):
+    """Someone's public profile (from a duel or Groups): who they are and how we've done against each other."""
+
+    person: PersonOut
+    bio: str | None
+    city: str | None
+    interests: list[str]
+    tier: str
+    duels_won: int
+    days_checked_in: int
+    trophies_earned: int
+    # Head to head, finished duels between us
+    my_wins: int
+    their_wins: int
+    ties: int
+    # Our friendship level, if any
+    level: str | None

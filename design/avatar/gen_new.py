@@ -74,5 +74,24 @@ fM, fin = F.split_inner(25, fM); fin &= ~F.neck_region(25)
 P, X = pattern('gingham', fM, size=0.8)
 write('flannel', fL, fM, P, cross=X, inner=fin); add('flannel', 'outer')
 
+# a cute triangle nose, drawn in the artist's line color and width (her noses are line-only)
+def triangle_nose():
+    S, ox, oy = 4, 960, 1190
+    pts = [(1016, 1216), (1000, 1246), (1032, 1246)]
+    img = Image.new('L', (120 * S, 80 * S), 0)
+    from PIL import ImageDraw
+    d = ImageDraw.Draw(img)
+    P = [((x - ox) * S, (y - oy) * S) for x, y in pts]
+    w = int(4.5 * S)
+    for a, b in zip(P, P[1:] + P[:1]):
+        d.line([a, b], fill=255, width=w)
+    for x, y in P:
+        d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=255)
+    rgba = np.zeros((F.H, F.W, 4), np.uint8)
+    rgba[oy:oy + 80, ox:ox + 120, :3] = (33, 40, 42)
+    rgba[oy:oy + 80, ox:ox + 120, 3] = np.array(img.resize((120, 80), Image.LANCZOS))
+    Image.fromarray(rgba, 'RGBA').save(f'{OUT}/triangle_nose_l.png')
+triangle_nose(); add('triangle_nose', 'nose')
+
 json.dump(NEW, open(f'{OUT}/new.json', 'w'))
 print(len(NEW), 'new pieces')

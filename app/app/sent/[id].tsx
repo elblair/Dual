@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
-import { Hourglass, Share2 } from 'lucide-react-native';
-import { Avatar, Button, Card, CancelInvite, ErrorView, LoadingView, Pill, Screen, Text, VerificationAnswer } from '@/components';
+import { Globe, Hourglass, Share2 } from 'lucide-react-native';
+import { Avatar, Button, CancelInvite, Card, ErrorView, LoadingView, Pill, Pulse, Screen, Text, VerificationAnswer } from '@/components';
 import { useData, useDuel, useMe } from '@/data';
 import { DUEL_DAYS, MODES, VERIFICATIONS } from '@/data/catalog';
 import { goalText, hobbyLabel, pendingInviteLabel, scoringText } from '@/lib/duel';
@@ -73,7 +73,9 @@ export default function SentScreen() {
         {friend ? (
           <Avatar name={friend.name} tone="opponent" size="xxl" look={friend.avatar} />
         ) : (
-          <Avatar name={duel.findPartner ? 'Nobody has accepted yet' : 'Your friend has not joined yet'} icon={Hourglass} tone="neutral" size="xxl" />
+          <Pulse size={t.sizes.avatar.xxl}>
+            <Avatar name={duel.findPartner ? 'Nobody has accepted yet' : 'Your friend has not joined yet'} icon={duel.findPartner ? Globe : Hourglass} tone="neutral" size="xxl" />
+          </Pulse>
         )}
       </View>
       {!friend ? (

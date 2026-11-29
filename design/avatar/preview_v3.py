@@ -3,13 +3,16 @@ from PIL import Image, ImageDraw
 import os; D = os.environ.get('OUTD', 'out2')
 ts = open(f'{D}/parts.ts').read()
 P = {}
+SIZE = {}
 for line in ts.splitlines():
     m = re.match(r"\s+(\w+): \{ id: '\w+', slot: '(\w+)'", line)
     if not m: continue
     rec = {'slot': m.group(2)}
     for key in ('line', 'fill', 'base', 'inner', 'second'):
-        mm = re.search(key + r": \{ x: (\d+), y: (\d+), w: \d+, h: \d+ \}", line)
-        if mm: rec[key] = (int(mm.group(1)), int(mm.group(2)))
+        mm = re.search(key + r": \{ x: (\d+), y: (\d+), w: (\d+), h: (\d+) \}", line)
+        if mm:
+            rec[key] = (int(mm.group(1)), int(mm.group(2)))
+            SIZE[(m.group(1), key)] = (int(mm.group(3)), int(mm.group(4)))
     g = re.search(r"innerGroup: '(\w+)'", line)
     if g: rec['innerGroup'] = g.group(1)
     g2 = re.search(r"secondGroup: '(\w+)'", line)
@@ -18,9 +21,13 @@ for line in ts.splitlines():
 ORDER = ['body','hair','shoes','bottom','top','dress','outer','scarf','held','freckles','facialHair','mouth','nose','eyes','brows','piercings','earrings','glasses','bangs','hat']
 OVER_MOUTH = ('facialHair1', 'facialHair2')
 CF = {'body':'skin','hair':'hair','bangs':'hair','facialHair':'hair','eyes':'eyes','top':'top','outer':'outer','dress':'dress','bottom':'bottom','shoes':'shoes','hat':'hat','scarf':'scarf','held':'held'}
+SUFFIX = {'l': 'line', 'f': 'fill', 'b': 'base', 'i': 'inner', 's': 'second'}
 def load(path):
     im = Image.open(path).convert('RGBA')
-    return im.resize((max(1, im.width // RES), max(1, im.height // RES)), Image.LANCZOS)
+    name = os.path.basename(path)[:-4]
+    pid, suf = name.rsplit('_', 1)
+    w, h = SIZE.get((pid, SUFFIX[suf]), (im.width, im.height))
+    return im.resize((w, h), Image.LANCZOS)
 RES = int(os.environ.get('RES', '1'))
 def tint(path, hexs):
     im = load(path); col = Image.new('RGBA', im.size, '#'+hexs); col.putalpha(im.getchannel('A')); return col

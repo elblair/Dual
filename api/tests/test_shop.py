@@ -61,3 +61,49 @@ def test_a_locked_rank_cannot_buy(duo, db):
 
 def test_unknown_items_are_refused(player):
     assert player.post("/shop/nope/buy").status_code == 404
+
+
+# ---------------------------------------------------------------- bets on yourself (coins only)
+
+
+def test_a_bet_needs_the_coins(duo):
+    ari, sam = duo
+    r = ari.post("/duels", {"hobbyId": "guitar", "minutes": 20, "friendId": sam.id, "stake": 10})
+    assert r.status_code == 400 and "coins" in r.json()["detail"]
+
+
+def test_a_bet_must_be_an_allowed_amount_on_a_compete_duel(duo, db):
+    ari, sam = duo
+    finished_duel(db, ari, sam, winner="creator", checkins_a=2)
+    assert ari.post("/duels", {"hobbyId": "guitar", "minutes": 20, "friendId": sam.id, "stake": 7}).status_code == 422
+    r = ari.post("/duels", {"hobbyId": "guitar", "minutes": 20, "friendId": sam.id, "stake": 10, "mode": "together"})
+    assert r.status_code == 400
+
+
+def test_a_bet_is_held_then_won_or_lost(duo, db):
+    from app.models import Duel
+
+    ari, sam = duo
+    finished_duel(db, ari, sam, winner="creator", checkins_a=2)
+    before = shop(ari)["coins"]
+    d = ari.post("/duels", {"hobbyId": "piano", "minutes": 20, "friendId": sam.id, "stake": 25}).json()
+    assert d["myStake"] == 25 and d["theirStake"] == 0
+    assert shop(ari)["coins"] == before - 25  # held while the duel runs
+    duel = db.get(Duel, int(d["id"]))
+    duel.status, duel.winner = "finished", "creator"
+    db.commit()
+    s = shop(ari)["coins"]
+    # +25 for the bet, plus the usual finished-duel and win coins
+    assert s == before + 25 + cfg.COINS_PER_FINISHED_DUEL + cfg.COINS_PER_DUEL_WON
+    duel.winner = "opponent"
+    db.commit()
+    assert shop(ari)["coins"] == before - 25 + cfg.COINS_PER_FINISHED_DUEL
+
+
+def test_accepting_with_a_bet(duo, db):
+    ari, sam = duo
+    finished_duel(db, sam, ari, winner="creator", checkins_a=2)  # Sam has coins
+    d = ari.post("/duels", {"hobbyId": "piano", "minutes": 20, "friendId": sam.id}).json()
+    r = sam.post(f"/duels/{d['id']}/accept", {"stake": 10})
+    assert r.status_code == 200, r.text
+    assert r.json()["myStake"] == 10 and ari.get(f"/duels/{d['id']}").json()["theirStake"] == 10

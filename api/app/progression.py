@@ -108,6 +108,11 @@ COINS_PER_TROPHY = 100  # each trophy earned
 COINS_PER_HABIT_CHECKIN = 5  # each check-in on a community habit (Explore)
 
 
+# Bet on yourself (coins only, never money): the amounts you can stake on a compete duel. Win: you get as many more.
+# Lose: you lose them. Tie: you keep them. While the duel runs they are held (not spendable).
+STAKES = (0, 10, 25, 50)
+
+
 @dataclass(frozen=True)
 class ShopItem:
     # An avatar piece id from the app (app/src/avatar/parts.ts: "hat3", "top14", ...)

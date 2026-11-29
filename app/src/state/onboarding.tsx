@@ -42,6 +42,9 @@ interface OnboardingState {
   /** How many days the duel runs (3, 7, 14, or 30). */
   lengthDays: number;
   setLengthDays: (days: number) => void;
+  /** Coins I bet on myself (0 = no bet). */
+  stake: number;
+  setStake: (coins: number) => void;
   friend: PickedFriend | null;
   setFriend: (next: PickedFriend | null) => void;
   /** An invite code opened while signed out: kept until the person signs up or logs in, then Accept continues with it. */
@@ -62,6 +65,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   const [unit, setUnit] = useState<string | null>(null);
   const [target, setTarget] = useState<number | null>(null);
   const [lengthDays, setLengthDays] = useState(7);
+  const [stake, setStake] = useState(0);
   const [verification, setVerification] = useState<Verification>('mutual');
   const [mode, setMode] = useState<DuelMode>('compete');
   const [friend, setFriend] = useState<PickedFriend | null>(null);
@@ -78,6 +82,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     setHobbyId(DEFAULT_HOBBY_ID);
     setMinutes(MINUTE_OPTIONS[2]);
     setLengthDays(7);
+    setStake(0);
     setVerification('mutual');
     setMode('compete');
     setGoal(null);
@@ -109,6 +114,8 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
       setTarget,
       lengthDays,
       setLengthDays,
+      stake,
+      setStake,
       verification,
       setVerification,
       mode,
@@ -119,7 +126,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
       setPendingCode,
       reset,
     }),
-    [hobbyId, minutes, goal, customHobby, frequency, timesPerWeek, unit, target, lengthDays, verification, mode, friend, pendingCode, pickHobby, reset],
+    [hobbyId, minutes, goal, customHobby, frequency, timesPerWeek, unit, target, lengthDays, stake, verification, mode, friend, pendingCode, pickHobby, reset],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { Pencil, Settings, Shirt, ShoppingBag } from 'lucide-react-native';
-import { Avatar, AvatarDoll, Card, Chip, ErrorBanner, ErrorView, HeaderButton, LoadingView, Pill, RankCard, Screen, Text, TrophyBadge } from '@/components';
-import { useData, useDuels, useMe, useStats } from '@/data';
+import { Avatar, AvatarDoll, Button, Card, Chip, ErrorBanner, ErrorView, HeaderButton, LoadingView, Pill, RankCard, Screen, Text, TrophyBadge } from '@/components';
+import { useData, useDuels, useMe, useShop, useStats, type Trophy } from '@/data';
 import { HOBBIES } from '@/data/catalog';
 import { hobbyLabel } from '@/lib/duel';
 import { useRefresh } from '@/lib/useRefresh';
-import { useTheme } from '@/theme';
+import { funColor, useTheme } from '@/theme';
 import { decodeLook } from '@/avatar/look';
 
 /**
@@ -23,6 +23,8 @@ export default function YouScreen() {
   const { refreshing, onRefresh } = useRefresh(refetchMe, refetchDuels, refetchStats);
   const data = useData();
   const [savingTitle, setSavingTitle] = useState(false);
+  const [openTrophy, setOpenTrophy] = useState<Trophy | null>(null);
+  const { data: shop } = useShop();
 
   if (meLoading || duelsLoading || statsLoading) {
     return (
@@ -142,7 +144,7 @@ export default function YouScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
             <Text variant="label">Trophies</Text>
             <Text variant="caption" color="muted">
-              {`${stats.trophies.filter((x) => x.earned).length} of ${stats.trophies.length} · tap one you've earned to wear it as your title`}
+              {`${stats.trophies.filter((x) => x.earned).length} of ${stats.trophies.length} · tap one for details`}
             </Text>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.md }}>
@@ -153,8 +155,7 @@ export default function YouScreen() {
                   key={x.id}
                   accessibilityRole="button"
                   accessibilityLabel={`${x.name}. ${x.earned ? (wearing ? 'Wearing as your title' : 'Earned') : `${x.how}, ${x.progress} of ${x.goal}`}`}
-                  disabled={!x.earned || savingTitle}
-                  onPress={() => wearTitle(wearing ? null : x.id)}
+                  onPress={() => setOpenTrophy(x)}
                   style={{
                     width: t.sizes.trophyTile,
                     alignItems: 'center',
@@ -177,6 +178,58 @@ export default function YouScreen() {
           </View>
         </View>
       ) : null}
+      <TrophySheet
+        trophy={openTrophy}
+        wearing={!!openTrophy && me.titleId === openTrophy.id}
+        coins={shop?.rates.trophy ?? null}
+        busy={savingTitle}
+        onWear={(id) => wearTitle(id).then(() => setOpenTrophy(null))}
+        onClose={() => setOpenTrophy(null)}
+      />
     </Screen>
+  );
+}
+
+/** A trophy up close: what it is, how to earn it, how far along you are, and (once earned) wearing it as your title. */
+function TrophySheet({ trophy, wearing, coins, busy, onWear, onClose }: { trophy: Trophy | null; wearing: boolean; coins: number | null; busy: boolean; onWear: (id: string | null) => void; onClose: () => void }) {
+  const t = useTheme();
+  if (!trophy) return null;
+  const color = funColor(t, trophy.id);
+  const progress = Math.min(1, trophy.progress / Math.max(1, trophy.goal));
+  return (
+    <Modal transparent animationType="fade" visible onRequestClose={onClose}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: t.colors.scrim, justifyContent: 'center', padding: t.spacing.gutter }}>
+        <Pressable onPress={() => {}} style={{ backgroundColor: t.colors.bg, borderRadius: t.radii.hero, padding: t.spacing.xxl, gap: t.spacing.lg, alignItems: 'center' }}>
+          <View style={{ padding: t.spacing.lg, borderRadius: t.radii.pill, backgroundColor: color.bg }}>
+            <TrophyBadge id={trophy.id} earned={trophy.earned} size={t.sizes.successBadge} />
+          </View>
+          <Text variant="eyebrow" style={{ color: color.accent }}>
+            {trophy.earned ? 'EARNED' : 'LOCKED'}
+          </Text>
+          <Text variant="title" align="center">
+            {trophy.name}
+          </Text>
+          <Text variant="body" color="muted" align="center">
+            {trophy.how}.
+          </Text>
+          <View style={{ alignSelf: 'stretch', gap: t.spacing.xs }}>
+            <View style={{ height: t.sizes.strengthBar * 2, borderRadius: t.radii.pill, backgroundColor: t.colors.dotEmpty, overflow: 'hidden' }}>
+              <View style={{ width: `${progress * 100}%`, height: '100%', backgroundColor: color.accent }} />
+            </View>
+            <Text variant="caption" color="muted" align="center">
+              {trophy.earned ? 'Done!' : `${trophy.progress} of ${trophy.goal}`}
+              {coins ? ` · worth ${coins} coins` : ''}
+            </Text>
+          </View>
+          <Text variant="small" color="muted" align="center">
+            Title: “{trophy.title}”
+          </Text>
+          {trophy.earned ? (
+            <Button label={wearing ? 'Take off my title' : 'Wear as my title'} loading={busy} onPress={() => onWear(wearing ? null : trophy.id)} style={{ alignSelf: 'stretch' }} />
+          ) : null}
+          <Button label="Close" variant="soft" onPress={onClose} style={{ alignSelf: 'stretch' }} />
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }

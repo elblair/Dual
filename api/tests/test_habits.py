@@ -74,3 +74,17 @@ def test_leaving_takes_me_off_the_leaderboard(duo):
 def test_unknown_habits_are_404(player):
     assert player.get("/habits/nope").status_code == 404
     assert player.post("/habits/nope/join").status_code == 404
+
+
+def test_faces_and_hiding_from_habit_leaderboards(duo):
+    ari, sam = duo
+    ari.post("/habits/journal/join")
+    sam.post("/habits/journal/join")
+    h = next(x for x in ari.get("/habits").json() if x["id"] == "journal")
+    assert [f["name"] for f in h["faces"]] == ["Ari", "Sam"]
+    assert sam.patch("/me", {"showOnHabits": False}).json()["showOnHabits"] is False
+    detail = ari.get("/habits/journal").json()
+    assert detail["members"] == 2 and [r["person"]["name"] for r in detail["leaderboard"]] == ["Ari"]
+    assert [f["name"] for f in detail["faces"]] == ["Ari"]
+    # I still see myself
+    assert [r["person"]["name"] for r in sam.get("/habits/journal").json()["leaderboard"]] == ["Ari", "Sam"]
