@@ -258,9 +258,11 @@ const sizes = {
   textArea: 96, // minimum height of a multi-line text field (Edit profile bio)
   checkBadge: 72, // "Verified" check (Verify)
   personCard: 110, // "People to motivate you" card width (Explore)
+  // The "dot buddies" mark: two rounded pills (you blue, them maroon-bright) with tiny faces. xl = empty states.
   logo: {
-    sm: { barWidth: 4, barHeight: 14, barGap: 2, textGap: 4, font: 14 },
-    lg: { barWidth: 7, barHeight: 22, barGap: 3, textGap: 7, font: 22 },
+    sm: { barWidth: 9, barHeight: 14, barGap: 2, textGap: 4, font: 14 },
+    lg: { barWidth: 14, barHeight: 22, barGap: 3, textGap: 7, font: 22 },
+    xl: { barWidth: 36, barHeight: 54, barGap: 8, textGap: 0, font: 0 },
   },
 } as const;
 
@@ -306,9 +308,36 @@ const avatarColors = {
   ],
 };
 
+/**
+ * Pastel tint per hobby category (SCRUM-32 "cute accents"): the little circle behind a category's icon and the hobby
+ * chips. Same keys in both palettes; dark mode uses deep, muted versions.
+ */
+const lightCategoryTints = {
+  music: '#ece8fb',
+  fitness: '#e3f5ec',
+  languages: '#e4f0fb',
+  creative: '#fff4d6',
+  learning: '#f1eafa',
+  wellness: '#e6f6f4',
+  food: '#fbe3d6',
+  other: '#efeff3',
+} as const;
+type CategoryTints = Record<keyof typeof lightCategoryTints, string>;
+const midnightCategoryTints: CategoryTints = {
+  music: '#2e2a45',
+  fitness: '#1f3a2e',
+  languages: '#1f3145',
+  creative: '#3d3520',
+  learning: '#33293f',
+  wellness: '#1d3a38',
+  food: '#3f2b22',
+  other: '#2a2a33',
+};
+
 export interface Theme {
   name: 'light' | 'dark';
   colors: Colors;
+  categoryTints: CategoryTints;
   fonts: typeof fonts;
   fontSizes: typeof fontSizes;
   text: Record<TextVariant, TextStyleToken>;
@@ -325,11 +354,13 @@ const shared = { fonts, fontSizes, text, spacing, radii, borders, sizes, motion,
 export const lightTheme: Theme = {
   name: 'light',
   colors: lightColors,
+  categoryTints: lightCategoryTints,
   ...shared,
 };
 
 export const midnightTheme: Theme = {
   name: 'dark',
   colors: midnightColors,
+  categoryTints: midnightCategoryTints,
   ...shared,
 };

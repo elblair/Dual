@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { Camera, ChartColumn, Check, ChevronRight, Clock, HeartHandshake, Plus, Users } from 'lucide-react-native';
-import { Avatar, Button, Card, Chip, ConnectionBadge, ErrorBanner, ErrorView, LoadingView, Pill, PlayerRow, Screen, StreakCard, Text } from '@/components';
+import { Avatar, Button, Card, Chip, ConnectionBadge, ErrorBanner, ErrorView, LoadingView, Logo, Pill, PlayerRow, Screen, StreakCard, Text } from '@/components';
 import { useData, useDuels, useGroups, useMe, useStats, type Duel } from '@/data';
 import { hobbyIcons } from '@/lib/hobbyIcons';
 import { canLogMore, daysLeftLabel, isTogether, resultLabel, withText, friendName, goalText, hobbyLabel, isNumberDuel, loggedText, myDayStates, needsCheckIn, pendingInviteLabel, scoreColor, scoreText, theirDayStates, verificationChip } from '@/lib/duel';
@@ -295,6 +295,7 @@ export default function TodayScreen() {
 
       {duels.length === 0 ? (
         <Card variant="surface" style={{ gap: t.spacing.xl }}>
+          <Logo size="xl" mark />
           <Text variant="headingSm">No duels yet</Text>
           <Text variant="small" color="muted">
             Pick a hobby, challenge a friend, and check in once a day. Whoever shows up more wins.
