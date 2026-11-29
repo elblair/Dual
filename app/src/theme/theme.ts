@@ -26,6 +26,9 @@ const lightColors = {
   cardRaised: '#ffffff', // a card sitting on a `surface` background (Accept)
   surface: '#f5f4f7',
   surfaceStrong: '#eae9ee', // pills, icon circles, "See how it ends" button
+  avatarStage: '#f5f4f7', // behind the avatar and its pieces in the editor (light in both themes: the art is black lines)
+  avatarTile: '#f5f4f7',
+  avatarTileSelected: '#f7eff1',
   border: '#e4e3e9',
   dotEmpty: '#e4e3e9',
   // brand
@@ -66,6 +69,9 @@ const midnightColors: Colors = {
   cardRaised: '#23232e',
   surface: '#17171f',
   surfaceStrong: '#23232e',
+  avatarStage: '#e9e7ef',
+  avatarTile: '#e9e7ef',
+  avatarTileSelected: '#f3dde3',
   border: '#2a2a35',
   dotEmpty: '#2a2a35',
   maroon: '#8e1730',
@@ -221,6 +227,9 @@ const borders = {
 } as const;
 
 const sizes = {
+  /** Avatar editor: full-body preview width, and an option tile. */
+  avatarPreview: 200,
+  avatarOption: 72,
   avatar: { xxs: 24, xs: 26, sm: 32, md: 40, header: 42, crew: 50, lg: 56, xl: 64, xxl: 72, hero: 92 },
   dot: { md: 14, lg: 18 },
   dotGap: 6,
@@ -265,6 +274,36 @@ const motion = {
   popScale: 0.6, // the check badge grows from this scale
 } as const;
 
+/**
+ * Colors people can pick for their avatar (Avatar editor). They are the avatar's own colors, not UI colors, so they are the
+ * same in light and dark mode. Hex without '#' so they fit the stored look ("skin=f1c8aa").
+ */
+const avatarColors = {
+  // Lots of choice (the artist's ask), soft and pastel-leaning where it can be (her note). Skin: a full real range, light to
+  // deep, plus a few fantasy pastels; hair: natural shades then dyed pastels.
+  skin: [
+    'fff1e8', 'fde7d9', 'fbe0cc', 'f6d3bd', 'f3cbb0', 'efc4a2', 'e8b998', 'e2b08c', 'd9a882', 'd49f7c', 'cc9572', 'c48a64',
+    'b98263', 'ae7757', 'a26c4e', '99664b', '8c5a40', '7a4e39', '6e4533', '5c3a2b', '4e3125', '412820', 'e8d9f2', 'd6ecdf',
+    'dbe8f6',
+  ],
+  hair: [
+    '1f1a19', '2e2523', '3a2f2c', '4a3a33', '5a4136', '6b4f3f', '7d5a44', '8e6a4f', 'a7795a', 'b98b63', 'c99e74', 'd9b38c',
+    'e6c79e', 'f0dcaa', 'f6e7c1', 'f6efe2', 'e8e4e0', 'c9c6cf', 'a39fa8', '7d7a82', '9b4a3a', 'b85c46', 'cf7a5f', 'e0907a',
+    'f0a990', 'f4b6c8', 'f7cddb', 'e79bb5', 'b9cdf0', '9fb7e6', 'c5b3e6', 'a995d6', 'a8d5ba', '8cc5a8', 'f3e39a',
+  ],
+  eyes: [
+    '3b2a22', '4a3f3a', '5c4033', '7a5a45', '8b6a4e', 'a07d5e', 'b8925e', 'c9a86b', '6f8a5b', '8fbf8a', 'a9d3a0', '5f8fb8',
+    '8fb3de', 'aecbea', '6b8fa8', '7fa8a8', 'b4bfc8', '9a9fa8', 'c2aee6', 'a58fd6', 'e4a5b8', 'd98c6c', 'e6c36a', '2f3b4a',
+  ],
+  // Clothes, hats and held things
+  cloth: [
+    'ffffff', 'f7f1e8', 'fbe4e4', 'f4c2cc', 'eaa6b6', 'f7d6b5', 'f4b896', 'fbecb0', 'f5dc8a', 'e8f0b8', 'cfe8c4', 'a8d5ba',
+    'bfe3df', '9ccfc8', 'dcecf7', 'c3d9f2', '9fbde6', 'd7c9ef', 'b8a6e0', 'f2c9e2', 'e3b5d6', 'e3d9cf', 'c9b8a6', 'a88f7a',
+    'b9b4bf', '8f7f8a', '5f5a66', '3a3540', '2b2b33', '6e1023', 'c75b5b', 'e08a5a', 'e8c35a', '7fae6a', '4f8f8a', '4a6fa5',
+    '7a5fa0',
+  ],
+};
+
 export interface Theme {
   name: 'light' | 'dark';
   colors: Colors;
@@ -276,9 +315,10 @@ export interface Theme {
   borders: typeof borders;
   sizes: typeof sizes;
   motion: typeof motion;
+  avatarColors: typeof avatarColors;
 }
 
-const shared = { fonts, fontSizes, text, spacing, radii, borders, sizes, motion };
+const shared = { fonts, fontSizes, text, spacing, radii, borders, sizes, motion, avatarColors };
 
 export const lightTheme: Theme = {
   name: 'light',

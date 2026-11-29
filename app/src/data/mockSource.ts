@@ -40,7 +40,7 @@ export function createMockSource(): DataSource {
 
   const notify = () => listeners.forEach((l) => l());
   const fail = (msg: string) => Promise.reject(new Error(msg));
-  const self = (): Person => ({ id: me!.id, name: me!.name, tone: 'you', deleted: false });
+  const self = (): Person => ({ id: me!.id, name: me!.name, tone: 'you', deleted: false, avatar: me!.avatar });
 
   function find(id: string): Duel {
     const d = duels.find((x) => x.id === id);
@@ -81,7 +81,7 @@ export function createMockSource(): DataSource {
       myTotal: input.unit?.trim() ? 0 : null,
       theirTotal: input.unit?.trim() ? 0 : null,
       status: 'pending',
-      opponent: friend ? { id: friend.id, name: friend.name, tone: 'opponent', deleted: false } : null,
+      opponent: friend ? { id: friend.id, name: friend.name, tone: 'opponent', deleted: false, avatar: null } : null,
       creator: self(),
       viewerIsCreator: true,
       inviteCode: makeCode(new Set(duels.map((d) => d.inviteCode ?? ''))),
@@ -217,7 +217,7 @@ export function createMockSource(): DataSource {
       if (!me || q.length < 2) return Promise.resolve([]);
       const hits = accounts
         .filter((a) => a.id !== me!.id && (a.name.toLowerCase().includes(q) || a.email.startsWith(q)))
-        .map((a) => ({ id: a.id, name: a.name, emailHint: `${a.email[0]}***@${a.email.split('@')[1]}`, level: null }));
+        .map((a) => ({ id: a.id, name: a.name, emailHint: `${a.email[0]}***@${a.email.split('@')[1]}`, level: null, avatar: a.profile.avatar }));
       return Promise.resolve(hits);
     },
 
@@ -364,7 +364,7 @@ export function createMockSource(): DataSource {
       if (!me) return Promise.resolve({ rivals: [], leaderboard: [] });
       return Promise.resolve({
         rivals: [],
-        leaderboard: [{ id: me.id, name: me.name, tone: 'you', wins: duels.filter((d) => d.result?.winner === 'me').length, isYou: true }],
+        leaderboard: [{ id: me.id, name: me.name, tone: 'you', wins: duels.filter((d) => d.result?.winner === 'me').length, isYou: true, avatar: me.avatar }],
       });
     },
   };

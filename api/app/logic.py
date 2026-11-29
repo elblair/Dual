@@ -85,10 +85,11 @@ def _iso(dt: datetime | None) -> str | None:
 
 BIO_MAX = 160  # characters, after trimming
 INTERESTS_MAX = 12
-AVATAR_MAX = 32  # characters
+AVATAR_MAX = 800  # characters (an encoded avatar look: every slot and color picker fits)
 CITY_MAX = 60  # characters, after trimming
 DELETED_NAME = "Deleted user"  # how someone who deleted their account shows up in their friends' duels
 _INTEREST_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
+_AVATAR = re.compile(r"^[A-Za-z0-9=,|:._-]*$")
 
 
 def interests_of(user: User) -> list[str]:
@@ -115,7 +116,7 @@ def update_profile(user: User, provided: dict) -> None:
         user.interests = ",".join(ids) or None
     if "avatar" in provided:
         avatar = (provided["avatar"] or "").strip()
-        if len(avatar) > AVATAR_MAX:
+        if len(avatar) > AVATAR_MAX or not _AVATAR.match(avatar):
             raise DomainError("That avatar is not valid.", status=422)
         user.avatar = avatar or None
     if provided.get("show_on_explore") is not None:
@@ -256,7 +257,11 @@ def make_code(db: Session) -> str:
 
 def person_for(user: User, viewer_id: str | None) -> PersonOut:
     return PersonOut(
-        id=user.id, name=display_name(user), tone="you" if user.id == viewer_id else "opponent", deleted=user.deleted_at is not None
+        id=user.id,
+        name=display_name(user),
+        tone="you" if user.id == viewer_id else "opponent",
+        deleted=user.deleted_at is not None,
+        avatar=user.avatar,
     )
 
 
@@ -468,7 +473,7 @@ def search_users(db: Session, user: User, query: str, limit: int = 10) -> list[U
     ).all()
     together = finished_together(db, user)
     return [
-        UserHitOut(id=u.id, name=u.name, email_hint=_email_hint(u.email or ""), level=level_for(together[u.id]))
+        UserHitOut(id=u.id, name=u.name, email_hint=_email_hint(u.email or ""), level=level_for(together[u.id]), avatar=u.avatar)
         for u in rows
     ]
 
@@ -995,7 +1000,16 @@ def groups_for(db: Session, user: User) -> GroupsOut:
     board = []
     for uid in ids:
         person = db.get(User, uid)
-        board.append(LeaderRowOut(id=uid, name=display_name(person), tone="you" if uid == user.id else "opponent", wins=wins[uid], is_you=uid == user.id))
+        board.append(
+            LeaderRowOut(
+                id=uid,
+                name=display_name(person),
+                tone="you" if uid == user.id else "opponent",
+                wins=wins[uid],
+                is_you=uid == user.id,
+                avatar=person.avatar,
+            )
+        )
     board.sort(key=lambda r: (-r.wins, r.name))
     ordered = sorted(rivals.values(), key=lambda r: (-r.active, -r.duels, r.person.name))
     return GroupsOut(rivals=ordered, leaderboard=board)

@@ -10,7 +10,7 @@ export interface Me {
   bio: string | null;
   /** Hobby ids from the catalog (`hobbyById`). */
   interests: string[];
-  /** Id of a preset avatar, or null for the default initial. */
+  /** My avatar look from the Avatar editor (src/avatar/look.ts), or null for the initial. */
   avatar: string | null;
   /** Free text, optional ("Boulder, CO"). */
   city: string | null;
@@ -34,6 +34,8 @@ export interface Person {
   tone: 'you' | 'opponent' | 'neutral';
   /** True when this person deleted their account: the API sends the name "Deleted user" and they can't be challenged again. */
   deleted: boolean;
+  /** Their avatar look (see src/avatar/look.ts), or null for the initial. */
+  avatar: string | null;
 }
 
 export type DuelStatus = 'pending' | 'active' | 'paused' | 'finished';
@@ -173,6 +175,7 @@ export interface UserHit {
   name: string;
   emailHint: string;
   level: string | null;
+  avatar: string | null;
 }
 
 /** Explore: someone you may know. Why they are suggested comes from real data (shared interests, people dualed in common, a new account). */
@@ -268,6 +271,7 @@ export interface LeaderRow {
   tone: Person['tone'];
   wins: number;
   isYou: boolean;
+  avatar: string | null;
 }
 
 /** Groups tab: people I have dueled and a wins leaderboard among us. */

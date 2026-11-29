@@ -19,8 +19,9 @@ class User(Base):
     bio: Mapped[str | None] = mapped_column(String(160), nullable=True)
     # Hobby ids from the app's catalog, comma-separated ("guitar,spanish"). Read with logic.interests_of.
     interests: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    # The id of a preset avatar (the picker comes later). None = the default initial avatar.
-    avatar: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # The avatar look from the avatar editor: picked parts and colors, encoded by the app (app/src/avatar/look.ts), e.g.
+    # "hair=hair3,top=top2|skin=f1c8aa,hair=46301e". None = the default initial avatar. The API only checks length and characters.
+    avatar: Mapped[str | None] = mapped_column(String(800), nullable=True)
     city: Mapped[str | None] = mapped_column(String(60), nullable=True)
     # Settings > "Show me on Explore": suggested to others and my live duals in the Explore feed. On by default.
     show_on_explore: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")

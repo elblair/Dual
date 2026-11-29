@@ -55,7 +55,7 @@ export default function GroupsScreen() {
             <Text variant="small" color="muted" style={{ fontFamily: t.fonts.bold }}>
               {i + 1}
             </Text>
-            <Avatar name={r.name} tone={r.tone} size="sm" />
+            <Avatar name={r.name} tone={r.tone} size="sm" look={r.avatar} />
             <Text variant="label" style={{ flex: 1 }}>
               {r.isYou ? 'You' : r.name}
             </Text>
@@ -81,7 +81,7 @@ export default function GroupsScreen() {
       ) : null}
       {data.rivals.map((r) => (
         <Card key={r.person.id} variant="outline" style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg, borderRadius: t.radii.lg }}>
-          <Avatar name={r.person.name} tone="opponent" size="md" />
+          <Avatar name={r.person.name} tone="opponent" size="md" look={r.person.avatar} />
           <View style={{ flex: 1, gap: 1 }}>
             <Text variant="label">{r.person.name}</Text>
             {r.level ? (

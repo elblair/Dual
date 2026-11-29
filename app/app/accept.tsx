@@ -63,11 +63,11 @@ export default function AcceptScreen() {
       <View style={{ flex: 1 }} />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.xl }}>
-        <Avatar name={challenger.name} tone="you" size="xxl" ring="white" />
+        <Avatar name={challenger.name} tone="you" size="xxl" ring="white" look={challenger.avatar} />
         <Text variant="subheading" color="orange" style={{ fontFamily: t.fonts.bold }}>
           {duel.mode === 'together' ? '&' : 'VS'}
         </Text>
-        <Avatar name={me?.name ?? '?'} tone="opponent" size="xxl" ring="white" />
+        <Avatar name={me?.name ?? '?'} tone="opponent" size="xxl" ring="white" look={me?.avatar} />
       </View>
 
       <Text variant="title" align="center">

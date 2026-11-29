@@ -65,7 +65,7 @@ function EditProfileForm({ me }: { me: Me }) {
   );
 }
 
-/** Edit profile: bio, city and interests. (The avatar picker comes with its own ticket.) */
+/** Edit profile: bio, city and interests. The avatar has its own editor (/avatar), linked from Profile. */
 export default function EditProfileScreen() {
   const { data: me, error, loading, refetch } = useMe();
   if (loading) {

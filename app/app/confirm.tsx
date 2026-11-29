@@ -101,7 +101,7 @@ export default function ConfirmScreen() {
         return (
           <Card key={d.id} variant="surface" style={{ gap: t.spacing.xl, padding: t.spacing.xxl }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}>
-              <Avatar name={name} tone="opponent" size="md" />
+              <Avatar name={name} tone="opponent" size="md" look={d.opponent?.avatar} />
               <View style={{ flex: 1, gap: t.spacing.hairline }}>
                 <Text variant="bodyStrong">
                   {d.theirPending ? `${name} ${d.unit ? 'logged' : 'practiced'} ${loggedText(d, d.theirPending)}` : name}

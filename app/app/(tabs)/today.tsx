@@ -102,7 +102,7 @@ export default function TodayScreen() {
         onPress={() => d.inviteCode && router.push({ pathname: '/accept', params: { code: d.inviteCode } })}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}
       >
-        <Avatar name={d.creator.name} tone="opponent" size="md" />
+        <Avatar name={d.creator.name} tone="opponent" size="md" look={d.creator.avatar} />
         <View style={{ flex: 1, gap: t.spacing.hairline }}>
           <Text variant="bodyStrong">{d.creator.name} invited you</Text>
           <Text variant="caption" color="muted">
@@ -170,7 +170,7 @@ export default function TodayScreen() {
         onPress={() => router.push('/confirm')}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}
       >
-        <Avatar name={friendName(d)} tone="opponent" size="md" />
+        <Avatar name={friendName(d)} tone="opponent" size="md" look={d.opponent?.avatar} />
         <View style={{ flex: 1, gap: t.spacing.hairline }}>
           <Text variant="bodyStrong">
             {d.theirPending?.photo
@@ -210,8 +210,8 @@ export default function TodayScreen() {
             </Text>
           )}
         </View>
-        <PlayerRow name={me.name} label="You" avatarTone="you" dotsTone="you" days={myDayStates(d)} />
-        <PlayerRow name={friendName(d)} avatarTone="opponent" dotsTone="opponent" days={theirDayStates(d)} />
+        <PlayerRow name={me.name} label="You" avatarTone="you" dotsTone="you" days={myDayStates(d)} look={me.avatar} />
+        <PlayerRow name={friendName(d)} avatarTone="opponent" dotsTone="opponent" days={theirDayStates(d)} look={d.opponent?.avatar} />
         {d.status === 'active' ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
             {isTogether(d) ? <Chip icon={HeartHandshake} label="Together" /> : null}
@@ -273,7 +273,7 @@ export default function TodayScreen() {
           <Text variant="display">Today</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="You" onPress={() => router.navigate('/you')}>
-          <Avatar name={me.name} tone="you" size="header" />
+          <Avatar name={me.name} tone="you" size="header" look={me.avatar} />
         </Pressable>
       </View>
 
@@ -353,7 +353,7 @@ export default function TodayScreen() {
                 onPress={() => router.push({ pathname: '/hobby', params: { friendId: r.person.id, friendName: r.person.name } })}
                 style={{ alignItems: 'center', gap: t.spacing.s6 }}
               >
-                <Avatar name={r.person.name} tone="opponent" size="crew" />
+                <Avatar name={r.person.name} tone="opponent" size="crew" look={r.person.avatar} />
                 <Text variant="caption" color="muted" numberOfLines={1}>
                   {r.person.name}
                 </Text>
