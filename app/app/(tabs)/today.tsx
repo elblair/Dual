@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
-import { Camera, ChartColumn, Check, ChevronRight, Clock, Plus, Users } from 'lucide-react-native';
+import { Camera, ChartColumn, Check, ChevronRight, Clock, HeartHandshake, Plus, Users } from 'lucide-react-native';
 import { Avatar, Button, Card, Chip, ConnectionBadge, ErrorBanner, ErrorView, LoadingView, Pill, PlayerRow, Screen, StreakCard, Text } from '@/components';
 import { useData, useDuels, useGroups, useMe, useStats, type Duel } from '@/data';
 import { hobbyIcons } from '@/lib/hobbyIcons';
-import { canLogMore, daysLeftLabel, friendName, goalText, hobbyLabel, isNumberDuel, loggedText, myDayStates, needsCheckIn, pendingInviteLabel, scoreColor, scoreText, theirDayStates, verificationChip } from '@/lib/duel';
+import { canLogMore, daysLeftLabel, isTogether, resultLabel, withText, friendName, goalText, hobbyLabel, isNumberDuel, loggedText, myDayStates, needsCheckIn, pendingInviteLabel, scoreColor, scoreText, theirDayStates, verificationChip } from '@/lib/duel';
 import { todayLabel } from '@/lib/dates';
 import { recapNumbers, signed, thisWeek } from '@/lib/week';
 import { doneHref, duelHref, logHref, photoHref, resultHref, sentHref } from '@/lib/routes';
@@ -143,7 +143,7 @@ export default function TodayScreen() {
               {goalText(d)}
             </Text>
             <Text variant="small" color="onDarkMuted">
-              vs {friendName(d)} · {friendDone ? 'done today' : 'not yet today'}
+              {withText(d)} · {friendDone ? 'done today' : 'not yet today'}
             </Text>
             {d.declinedToday ? (
               <Text variant="small" color="onDarkMuted">
@@ -214,6 +214,7 @@ export default function TodayScreen() {
         <PlayerRow name={friendName(d)} avatarTone="opponent" dotsTone="opponent" days={theirDayStates(d)} />
         {d.status === 'active' ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
+            {isTogether(d) ? <Chip icon={HeartHandshake} label="Together" /> : null}
             <Chip icon={Users} label={verificationChip(d)} />
             <Chip icon={Clock} label={daysLeftLabel(d)} />
           </View>
@@ -256,7 +257,7 @@ export default function TodayScreen() {
           </Text>
         </View>
         <Text variant="caption" color="muted">
-          vs {friendName(d)} · see the result
+          {withText(d)} · {resultLabel(d) || 'see the result'}
         </Text>
       </Card>
     </Pressable>

@@ -54,8 +54,12 @@ class PendingOut(CamelModel):
 
 
 class ResultOut(CamelModel):
-    winner: Literal["me", "them", "tie"]
+    # None in a Together duel (nobody wins).
+    winner: Literal["me", "them", "tie"] | None
     forfeited_by: Literal["me", "them"] | None = None
+    # Together duels: who completed the goal (every check-in done, or the shared total reached the target). None in a
+    # Compete duel, and in a Together number duel without a target (there is nothing to complete, only a shared total).
+    completed: Literal["both", "me", "them", "neither"] | None = None
 
 
 class ActivityOut(CamelModel):

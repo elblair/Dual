@@ -1,5 +1,5 @@
 /** The fixed choices the app offers (not user data): hobbies and daily-minute options. */
-import type { Verification } from './types';
+import type { DuelMode, Verification } from './types';
 
 /** Every duel lasts this many days (the API enforces the same rule and sends it back as `lengthDays`). */
 export const DUEL_DAYS = 7;
@@ -191,6 +191,12 @@ export const VERIFICATION_ORDER: Verification[] = ['mutual', 'photo', 'honor'];
 export const UNIT_MAX = 24;
 export const TARGET_MAX = 100_000;
 export const AMOUNT_MAX = 10_000;
+
+/** Compete or Together (SCRUM-42): the label and one line on what it means. */
+export const MODES: Record<DuelMode, { label: string; detail: string }> = {
+  compete: { label: 'Compete', detail: 'Whoever does more wins.' },
+  together: { label: 'Together', detail: 'No winner: you both aim to finish it. Numbers add up to one shared total.' },
+};
 
 /** SCRUM-16 "casual" preset on the Hobby step: track a number over a weekend, honor system (no target). */
 export const CASUAL_PRESET = { lengthDays: 2, verification: 'honor' as const };

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 # ---- XP
 XP_PER_CHECKIN = 10  # each of my own check-ins
 XP_PER_CONFIRMED_FRIEND_CHECKIN = 25  # each check-in of my friend that has been confirmed in my duels
-XP_PER_DUEL_WON = 50  # each finished duel I won (a forfeit win counts)
+XP_PER_DUEL_WON = 50  # each finished duel I won (a forfeit win counts), or Together duel I completed
 
 
 # ---- tiers

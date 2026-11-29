@@ -91,7 +91,7 @@ def test_an_active_duel_ends_as_a_forfeit_and_the_friend_sees_deleted_user(activ
     delete_me(ari)
     d = sam.duel(duel_id)
     assert d["status"] == "finished"
-    assert d["result"] == {"winner": "me", "forfeitedBy": "them"}
+    assert d["result"] == {"winner": "me", "forfeitedBy": "them", "completed": None}
     assert d["opponent"]["name"] == DELETED_NAME and d["opponent"]["deleted"] is True
     assert d["creator"]["name"] == DELETED_NAME  # ari created it
     assert d["myDays"] == [0]  # the friend's own history is kept
@@ -110,7 +110,7 @@ def test_a_finished_duel_keeps_its_result(active_duel, db):
     sam.post(f"/duels/{duel_id}/forfeit")  # ari wins
     delete_me(ari)
     d = sam.duel(duel_id)
-    assert d["result"] == {"winner": "them", "forfeitedBy": "me"}
+    assert d["result"] == {"winner": "them", "forfeitedBy": "me", "completed": None}
     assert d["opponent"]["name"] == DELETED_NAME
 
 

@@ -1,6 +1,7 @@
 import { buildDays, buildSlots, type DayState } from '@/components';
 import type { ColorName } from '@/theme';
 import type { Duel } from '@/data';
+import type { DuelMode } from '@/data/types';
 import { defaultGoal, easierGoalText, easierMinutes, hobbyById, VERIFICATIONS } from '@/data/catalog';
 
 /** A number duel: each check-in logs an amount of `unit` and the higher total wins. */
@@ -11,12 +12,23 @@ export const formatAmount = (n: number) => n.toLocaleString('en-US', { maximumFr
 /** "3.5 miles". */
 export const amountText = (n: number, unit: string) => `${formatAmount(n)} ${unit}`;
 
+/** Together (SCRUM-42): no winner, both aim to finish it; in a number duel the totals add up to one shared total. */
+export const isTogether = (d: Duel) => d.mode === 'together';
+/** Both players' totals added up (Together number duels). */
+export const teamTotal = (d: Duel) => Math.round(((d.myTotal ?? 0) + (d.theirTotal ?? 0)) * 100) / 100;
+
 /** The score: check-ins in a yes/no duel, the total in a number duel. */
 export const myScore = (d: Duel) => (isNumberDuel(d) ? d.myTotal ?? 0 : d.myDays.length);
 export const theirScore = (d: Duel) => (isNumberDuel(d) ? d.theirTotal ?? 0 : d.theirDays.length);
 
-/** "4 – 4" (en dash, as in the design); totals in a number duel ("12.5 – 9"). */
-export const scoreText = (d: Duel) => `${formatAmount(myScore(d))} – ${formatAmount(theirScore(d))}`;
+/** "4 – 4" (en dash, as in the design); totals in a number duel ("12.5 – 9"). Together shows the team's progress instead:
+ *  the shared total ("39.5"), or check-ins done out of all of both players' check-ins ("5 / 14"). */
+export function scoreText(d: Duel): string {
+  if (isTogether(d)) {
+    return isNumberDuel(d) ? formatAmount(teamTotal(d)) : `${d.myDays.length + d.theirDays.length} / ${2 * d.slots}`;
+  }
+  return `${formatAmount(myScore(d))} – ${formatAmount(theirScore(d))}`;
+}
 
 /** A total for display: "64 / 100 miles" with a target, "64 miles" without. */
 export function totalText(d: Duel, total: number): string {
@@ -36,6 +48,10 @@ export const canLogMore = (d: Duel) =>
 
 /** How a number duel is won, for Accept, Sent and the Duel screen: "Higher total of miles wins · target 100 miles". */
 export function scoringText(d: Duel): string | null {
+  if (isTogether(d)) {
+    if (!d.unit) return 'Both of you do every check-in';
+    return `Shared total of ${d.unit}${d.target ? ` · target ${amountText(d.target, d.unit)}` : ''}`;
+  }
   if (!d.unit) return null;
   return `Higher total of ${d.unit} wins${d.target ? ` · target ${amountText(d.target, d.unit)}` : ''}`;
 }
@@ -45,7 +61,12 @@ export const loggedText = (d: Duel, entry: { amount: number | null; minutes: num
   d.unit && entry.amount != null ? amountText(entry.amount, d.unit) : `${entry.minutes} min`;
 
 /** The goal suggested for a number duel: "100 miles" with a target, "Most miles" without. */
-export const numberGoal = (unit: string, target: number | null) => (target ? amountText(target, unit) : `Most ${unit}`);
+export const numberGoal = (unit: string, target: number | null, mode: DuelMode = 'compete') =>
+  mode === 'together'
+    ? `${target ? amountText(target, unit) : unit} together`
+    : target
+      ? amountText(target, unit)
+      : `Most ${unit}`;
 
 export const isLive = (d: Duel) => d.status === 'active' && d.today < d.lengthDays;
 export const checkedInToday = (d: Duel) => d.myDays.includes(d.today);
@@ -69,6 +90,7 @@ export const needsCheckIn = (d: Duel) => isLive(d) && !checkedInToday(d) && !res
 
 /** Green when tied or ahead, maroon when behind. */
 export function scoreColor(d: Duel): ColorName {
+  if (isTogether(d)) return 'success'; // nobody is behind in a Together duel
   return myScore(d) >= theirScore(d) ? 'success' : 'maroonBright';
 }
 
@@ -85,7 +107,7 @@ export function theirDayStates(d: Duel): DayState[] {
 
 /** The goal as the players wrote it, or the suggestion built from the hobby and minutes. */
 export const goalText = (d: Duel) =>
-  d.goal ?? (d.unit ? numberGoal(d.unit, d.target) : defaultGoal(d.hobbyId, d.minutes, d.customHobby ?? undefined));
+  d.goal ?? (d.unit ? numberGoal(d.unit, d.target, d.mode) : defaultGoal(d.hobbyId, d.minutes, d.customHobby ?? undefined));
 
 /** The display name for the hobby: the custom name the user typed, or the catalog label. */
 export const hobbyLabel = (d: Duel) => d.customHobby ?? hobbyById(d.hobbyId).label;
@@ -98,9 +120,60 @@ export const pendingInviteLabel = (d: Duel) => `Invite sent${d.inviteCode ? ` ·
 
 /** "You lead by 1", "Tied", or "Eleanor leads by 2". */
 export function leadLabel(d: Duel): string {
+  if (isTogether(d)) return togetherLabel(d);
   const diff = Math.round((myScore(d) - theirScore(d)) * 100) / 100;
   const by = (n: number) => (d.unit ? amountText(n, d.unit) : String(n));
   return diff === 0 ? 'Tied' : diff > 0 ? `You lead by ${by(diff)}` : `${friendName(d)} leads by ${by(-diff)}`;
+}
+
+/** Where a Together duel stands: "60.5 miles to go together", "Target reached together", "39.5 pages together", or each
+ *  player's check-ins ("You 3/7 · Sam 2/7"). */
+export function togetherLabel(d: Duel): string {
+  if (d.unit) {
+    const team = teamTotal(d);
+    if (!d.target) return `${amountText(team, d.unit)} together`;
+    const left = Math.round((d.target - team) * 100) / 100;
+    return left <= 0 ? 'Target reached together' : `${amountText(left, d.unit)} to go together`;
+  }
+  return `You ${d.myDays.length}/${d.slots} · ${friendName(d)} ${d.theirDays.length}/${d.slots}`;
+}
+
+/** "vs Sam" in a Compete duel, "with Sam" in a Together one. */
+export const withText = (d: Duel) => `${isTogether(d) ? 'with' : 'vs'} ${friendName(d)}`;
+
+/** The bars under the score in a number duel: one per player in Compete, one shared bar in Together. */
+export function totalRows(d: Duel): { key: string; label: string; value: string; progress: number; tone: 'you' | 'opponent' }[] {
+  if (!d.unit) return [];
+  if (isTogether(d)) {
+    const team = teamTotal(d);
+    return [
+      {
+        key: 'team',
+        label: `Together · you ${formatAmount(myScore(d))}, ${friendName(d)} ${formatAmount(theirScore(d))}`,
+        value: totalText(d, team),
+        progress: d.target ? Math.min(1, team / d.target) : team > 0 ? 1 : 0,
+        tone: 'you',
+      },
+    ];
+  }
+  return [
+    { key: 'me', label: 'You', value: totalText(d, myScore(d)), progress: totalProgress(d, myScore(d)), tone: 'you' },
+    { key: 'them', label: friendName(d), value: totalText(d, theirScore(d)), progress: totalProgress(d, theirScore(d)), tone: 'opponent' },
+  ];
+}
+
+/** How a finished duel ended, in a few words (Recap): "You won", "Tied", "You both made it", "Sam made it"... */
+export function resultLabel(d: Duel): string {
+  const r = d.result;
+  if (!r) return '';
+  if (isTogether(d)) {
+    if (r.completed === 'both') return d.unit ? 'Done together' : 'You both made it';
+    if (r.completed === 'me') return 'You made it';
+    if (r.completed === 'them') return `${friendName(d)} made it`;
+    if (r.completed === 'neither') return 'Not completed';
+    return d.unit ? `${amountText(teamTotal(d), d.unit)} together` : 'Together';
+  }
+  return r.winner === 'me' ? 'You won' : r.winner === 'them' ? `${friendName(d)} won` : 'Tied';
 }
 
 /** "2 days left" after today, or "Last day" (a 7-day duel on day 5 has 2 days left). */

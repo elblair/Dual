@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { Clock } from 'lucide-react-native';
 import { BackButton, Button, Card, Chip, ErrorView, LoadingView, Screen, Text } from '@/components';
 import { useDuels, useMe, useStats, type Duel } from '@/data';
-import { daysLeftLabel, friendName, hobbyLabel, leadLabel, scoreText } from '@/lib/duel';
+import { daysLeftLabel, hobbyLabel, leadLabel, resultLabel, scoreText, withText } from '@/lib/duel';
 import { duelHref, resultHref } from '@/lib/routes';
 import { useRefresh } from '@/lib/useRefresh';
 import { recapNumbers, signed, weekBounds, weekRangeLabel } from '@/lib/week';
@@ -61,8 +61,7 @@ export default function RecapScreen() {
   const comingUp = live.filter((d) => d.status === 'active');
 
   const resultLine = (d: Duel) => {
-    const who = d.result?.winner === 'me' ? 'You won' : d.result?.winner === 'them' ? `${friendName(d)} won` : 'Tied';
-    return `Ended · ${who} ${d.myDays.length}–${d.theirDays.length}`;
+    return `Ended · ${resultLabel(d)} · ${scoreText(d)}`;
   };
 
   return (
@@ -104,7 +103,7 @@ export default function RecapScreen() {
         <Card variant="surface" style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg, borderRadius: t.radii.lg }}>
           <View style={{ flex: 1, gap: t.spacing.hairline }}>
             <Text variant="label">
-              {hobbyLabel(d)} vs {friendName(d)}
+              {hobbyLabel(d)} {withText(d)}
             </Text>
             <Text variant="caption" color="muted">
               {resultLine(d)}
@@ -119,7 +118,7 @@ export default function RecapScreen() {
         <Card variant="surface" style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg, borderRadius: t.radii.lg }}>
           <View style={{ flex: 1, gap: t.spacing.hairline }}>
             <Text variant="label">
-              {hobbyLabel(d)} vs {friendName(d)}
+              {hobbyLabel(d)} {withText(d)}
             </Text>
             <Text variant="caption" color="muted">
               {d.status === 'paused' ? 'Paused' : `${leadLabel(d)} · ${daysLeftLabel(d)}`} · {scoreText(d)}
@@ -138,7 +137,7 @@ export default function RecapScreen() {
               <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}>
                 <Clock size={t.sizes.icon.lg} color={t.colors.orangeDark} strokeWidth={2} />
                 <Text variant="small">
-                  {hobbyLabel(d)} vs {friendName(d)} ends {endLabel(d)}
+                  {hobbyLabel(d)} {withText(d)} ends {endLabel(d)}
                 </Text>
               </View>
             ))}

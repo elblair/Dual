@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { TARGET_MAX, UNIT_MAX } from '@/data/catalog';
+import type { DuelMode } from '@/data/types';
 import { useTheme } from '@/theme';
 import { Text } from './Text';
 
@@ -11,11 +12,13 @@ interface MetricInputProps {
   target: number | null;
   onUnit: (u: string | null) => void;
   onTarget: (n: number | null) => void;
+  /** Together: the totals add up to one shared total (the caption says so). */
+  mode?: DuelMode;
 }
 
 /** How a duel is scored (Hobby step): "Check in" (yes / no, most check-ins wins) or "Track a number" (a unit like miles and
  *  an optional target total; each check-in logs an amount and the higher total wins). */
-export function MetricInput({ unit, target, onUnit, onTarget }: MetricInputProps) {
+export function MetricInput({ unit, target, onUnit, onTarget, mode = 'compete' }: MetricInputProps) {
   const t = useTheme();
   const tracking = unit !== null;
   const [rawTarget, setRawTarget] = useState(target != null ? String(target) : '');
@@ -85,9 +88,13 @@ export function MetricInput({ unit, target, onUnit, onTarget }: MetricInputProps
         })}
       </View>
       <Text variant="caption" color="muted">
-        {tracking
-          ? 'Log a number each time (it adds up). The higher total wins.'
-          : 'Tap once when you did it. The most check-ins wins.'}
+        {mode === 'together'
+          ? tracking
+            ? 'Log a number each time. Both totals add up toward the target.'
+            : 'Tap once when you did it. You both aim to do every check-in.'
+          : tracking
+            ? 'Log a number each time (it adds up). The higher total wins.'
+            : 'Tap once when you did it. The most check-ins wins.'}
       </Text>
       {tracking ? (
         <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>

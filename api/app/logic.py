@@ -303,15 +303,21 @@ def build_view(db: Session, duel: Duel, viewer: User | None) -> DuelOut:
     ]
 
     result = None
-    if duel.winner:
+    if duel.status == "finished":
+        winner = None
         if duel.winner == "tie":
             winner = "tie"
-        else:
+        elif duel.winner:
             winner = "me" if (duel.winner == "creator") == is_creator else "them"
         forfeited = None
         if duel.forfeited_by:
             forfeited = "me" if (duel.forfeited_by == "creator") == is_creator else "them"
-        result = ResultOut(winner=winner, forfeited_by=forfeited)
+        mine = completed(duel, viewer_id) if is_player else None
+        theirs = completed(duel, their_id) if their_id else None
+        together = None
+        if mine is not None and theirs is not None:
+            together = "both" if mine and theirs else "me" if mine else "them" if theirs else "neither"
+        result = ResultOut(winner=winner, forfeited_by=forfeited, completed=together)
 
     paused_until = _iso(duel.paused_at + timedelta(days=7)) if duel.paused_at else None
     proposer_id = duel.creator_id if duel.verification_by == "creator" else duel.opponent_id
@@ -370,7 +376,9 @@ def finish(duel: Duel, forfeited_by: str | None = None) -> None:
     duel.today = duel.length_days
     duel.paused_at = None
     duel.forfeited_by = forfeited_by
-    if forfeited_by == "creator":
+    if duel.mode == "together":
+        duel.winner = None  # nobody wins; the Result says who completed the goal (completed())
+    elif forfeited_by == "creator":
         duel.winner = "opponent"
     elif forfeited_by == "opponent":
         duel.winner = "creator"
@@ -610,6 +618,23 @@ def accept_duel(db: Session, duel: Duel, user: User) -> Duel:
     duel.started_at = utcnow()
     duel.today = 0
     return duel
+
+
+def completed(duel: Duel, user_id: str | None) -> bool | None:
+    """Together duels: did this player complete the goal? A yes/no duel: every check-in done (rest days count as allowed
+    days off; whoever forfeits did not complete it). A number duel: the shared total of both players reached the target
+    (then both or neither completed it). None in a Compete duel, and in a Together number duel without a target."""
+    if duel.mode != "together" or user_id is None:
+        return None
+    if duel.unit is not None:
+        return None if duel.target is None else _total(duel.checkins) >= duel.target
+    if duel.forfeited_by and (duel.forfeited_by == "creator") == (duel.creator_id == user_id):
+        return False
+    done = sum(1 for c in duel.checkins if c.user_id == user_id)
+    if per_week_of(duel) is None:
+        rests = sum(1 for r in duel.rest_days if r.user_id == user_id)
+        return done + rests >= duel.length_days
+    return done >= slots_of(duel)
 
 
 def _total(checkins) -> float:
@@ -866,7 +891,8 @@ def _won(duel: Duel, user: User) -> bool:
 
 
 def xp_from(duels: list[Duel], user: User) -> int:
-    """XP from my duels (pending ones do not count): my check-ins, my friend's confirmed check-ins, duels won.
+    """XP from my duels (pending ones do not count): my check-ins, my friend's confirmed check-ins, duels won (and
+    Together duels completed).
     Rates are in progression.py. A friend's check-in counts once it is confirmed (by my tap or at day rollover)."""
     xp = 0
     for d in duels:
@@ -875,7 +901,8 @@ def xp_from(duels: list[Duel], user: User) -> int:
         other = _other_id(d, user.id)
         xp += XP_PER_CHECKIN * sum(1 for c in d.checkins if c.user_id == user.id)
         xp += XP_PER_CONFIRMED_FRIEND_CHECKIN * sum(1 for c in d.checkins if c.user_id == other and c.confirmed)
-        if _won(d, user):
+        # A Together duel has no winner: completing it earns the same XP as a win (it is not counted as a win).
+        if _won(d, user) or (d.status == "finished" and completed(d, user.id)):
             xp += XP_PER_DUEL_WON
     return xp
 
@@ -933,7 +960,9 @@ def groups_for(db: Session, user: User) -> GroupsOut:
         row.duels += 1
         if d.status == "finished":
             row.finished += 1
-            if d.winner == "tie":
+            if d.winner is None:
+                pass  # a Together duel: no win, loss or tie
+            elif d.winner == "tie":
                 row.ties += 1
             elif (d.winner == "creator") == (d.creator_id == user.id):
                 row.wins += 1
