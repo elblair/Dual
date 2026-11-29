@@ -1,10 +1,10 @@
 import { Pressable, View } from 'react-native';
-import { House, Plus, User, Users, type LucideIcon } from 'lucide-react-native';
+import { House, Plus, Search, User, Users, type LucideIcon } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme';
 import { Text } from './Text';
 
-export type TabKey = 'today' | 'groups' | 'you';
+export type TabKey = 'today' | 'groups' | 'explore' | 'you';
 
 interface TabBarProps {
   active: TabKey;
@@ -14,12 +14,13 @@ interface TabBarProps {
 }
 
 const tabs: { key: TabKey; label: string; icon: LucideIcon }[] = [
-  { key: 'today', label: 'Today', icon: House },
+  { key: 'today', label: 'Home', icon: House },
   { key: 'groups', label: 'Groups', icon: Users },
-  { key: 'you', label: 'You', icon: User },
+  { key: 'explore', label: 'Explore', icon: Search },
+  { key: 'you', label: 'Profile', icon: User },
 ];
 
-/** Four tabs, not five: Today · Groups · + · You. Presentational; the router wires it up in Phase 3. */
+/** Home · Groups · + · Explore · Profile: two tabs on each side, so the + (new dual) sits in the middle. */
 export function TabBar({ active, onSelect, onPlus }: TabBarProps) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -80,6 +81,7 @@ export function TabBar({ active, onSelect, onPlus }: TabBarProps) {
       {renderTab(tabs[1])}
       {plus}
       {renderTab(tabs[2])}
+      {renderTab(tabs[3])}
     </View>
   );
 }

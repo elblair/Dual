@@ -18,7 +18,7 @@ All 5 styles look different but work the same way. This row changes how the app 
 3. **Home becomes "Today".** It only shows what to do today: check in with one tap, confirm your friend inline. No feed, no streak + bars + rings competing for attention.
 4. **Check in without opening the app.** A lock-screen widget and a notification you can act on. Mentor note: "if people have to go to another app, you lose."
 5. **One way to show who's winning.** Seven daily dots per person. Everyone gets it in one glance, and it works in every style.
-6. **Four tabs, not five.** Today · Groups · + · You. The weekly recap arrives as a Sunday card, and starter plans live in the + flow.
+6. **Tabs: Home · Groups · + · Explore · Profile** (changed Nov 2026 so the + is centered; only the labels changed, the routes are still `today` and `you`). Explore follows the Combined Light "Explore" frame (32:2) on real data; the Interests step follows "Interests" (29:87) with the category picker. The weekly recap arrives as a Sunday card.
 7. **Every ending is a beginning.** The Result screen always offers 3 next duals. "Started a second dual" is the number to track.
 8. **Style: Base light + Midnight dark mode.** Ship one design system. Maroon is the brand, orange means "do this now". Let the phone switch between light and dark.
 

@@ -1,6 +1,6 @@
 import { storage } from '@/lib/storage';
 import type { DataSource } from './source';
-import type { Duel, Groups, Me, Photo, Stats, UserHit } from './types';
+import type { Duel, Explore, Groups, Me, Photo, Stats, UserHit } from './types';
 
 const TOKEN_KEY = 'dual.token';
 /** Generous on purpose: the free Render tier takes about a minute to wake up after being idle. */
@@ -143,6 +143,7 @@ export function createApiSource(baseUrl: string): DataSource {
     },
 
     searchUsers: (query) => request<UserHit[]>('GET', `/users/search?q=${encodeURIComponent(query.trim())}`),
+    getExplore: () => request<Explore>('GET', '/explore'),
 
     async listDuels() {
       await ready;

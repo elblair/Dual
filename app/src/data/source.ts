@@ -1,4 +1,4 @@
-import type { AuthInput, CreateDuelInput, Duel, Groups, Me, Photo, ProfileInput, RegisterInput, Stats, UserHit, Verification } from './types';
+import type { AuthInput, CreateDuelInput, Duel, Explore, Groups, Me, Photo, ProfileInput, RegisterInput, Stats, UserHit, Verification } from './types';
 
 /**
  * The one interface the app talks to. `apiSource` (FastAPI + Neon) is the real thing; `mockSource` is an explicit
@@ -34,6 +34,8 @@ export interface DataSource {
 
   /** Find real accounts to challenge, by name or the start of their email. */
   searchUsers(query: string): Promise<UserHit[]>;
+  /** Explore: people you may know, trending hobbies and live duals of other people. */
+  getExplore(): Promise<Explore>;
 
   /** My duels, including invites I received. An empty list when there is no session. */
   listDuels(): Promise<Duel[]>;

@@ -32,6 +32,7 @@ const lightColors = {
   maroon: '#6e1023', // primary buttons, selected states
   maroonBright: '#a8203a', // opponent avatars / dots, destructive text
   maroonTint: '#f7eff1', // selected row background
+  maroonHalf: 'rgba(110,16,35,0.5)', // a category tile with some of its hobbies picked (Interests)
   // "do this now"
   orange: '#f28c38',
   orangeDark: '#c4651a', // eyebrow labels
@@ -70,6 +71,7 @@ const midnightColors: Colors = {
   maroon: '#8e1730',
   maroonBright: '#a8203a',
   maroonTint: '#2a1219',
+  maroonHalf: 'rgba(142,23,48,0.5)',
   orange: '#f28c38',
   orangeDark: '#f28c38',
   orangeTint: '#2a1e16',
@@ -244,6 +246,7 @@ const sizes = {
   codeBox: { width: 46, height: 56 }, // one digit of the email code (Verify)
   textArea: 96, // minimum height of a multi-line text field (Edit profile bio)
   checkBadge: 72, // "Verified" check (Verify)
+  personCard: 110, // "People to motivate you" card width (Explore)
   logo: {
     sm: { barWidth: 4, barHeight: 14, barGap: 2, textGap: 4, font: 14 },
     lg: { barWidth: 7, barHeight: 22, barGap: 3, textGap: 7, font: 22 },

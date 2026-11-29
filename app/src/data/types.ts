@@ -14,6 +14,8 @@ export interface Me {
   avatar: string | null;
   /** Free text, optional ("Boulder, CO"). */
   city: string | null;
+  /** Settings > "Show me on Explore": suggested to others, and my live duals appear in the Explore feed. On by default. */
+  showOnExplore: boolean;
 }
 
 /** Edit profile: only the fields you send change; null (or an empty text) clears one. */
@@ -22,6 +24,7 @@ export interface ProfileInput {
   interests?: string[];
   avatar?: string | null;
   city?: string | null;
+  showOnExplore?: boolean;
 }
 
 export interface Person {
@@ -170,6 +173,52 @@ export interface UserHit {
   name: string;
   emailHint: string;
   level: string | null;
+}
+
+/** Explore: someone you may know. Why they are suggested comes from real data (shared interests, people dualed in common, a new account). */
+export interface ExplorePerson {
+  id: string;
+  name: string;
+  avatar: string | null;
+  emailHint: string;
+  /** Interests we share (catalog ids, in my order). */
+  sharedInterests: string[];
+  /** How many people we have both dualed with, and the first one's name. */
+  mutualCount: number;
+  mutualName: string | null;
+  /** Joined recently with nothing in common yet. */
+  isNew: boolean;
+}
+
+/** Explore: a hobby with duals going on right now, across everyone. */
+export interface TrendingHobby {
+  hobbyId: string;
+  activeDuals: number;
+  players: number;
+}
+
+/** Explore feed: a live dual between two other people who both show on Explore. */
+export interface FeedDuel {
+  id: string;
+  hobbyId: string;
+  /** The name of a custom hobby (hobbyId "custom"), else null. */
+  customHobby: string | null;
+  minutes: number;
+  goal: string | null;
+  mode: DuelMode;
+  /** Check-ins each player can make (the dots). */
+  slots: number;
+  /** 1-based day of the duel, and its length. */
+  day: number;
+  lengthDays: number;
+  /** Creator first. `done` = confirmed check-ins so far. */
+  players: { id: string; name: string; avatar: string | null; done: number }[];
+}
+
+export interface Explore {
+  people: ExplorePerson[];
+  trending: TrendingHobby[];
+  feed: FeedDuel[];
 }
 
 /** You screen, all computed from the database. */

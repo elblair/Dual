@@ -81,7 +81,8 @@ export default function HobbyScreen() {
   return (
     <Screen scroll gap="loose">
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        {direct ? <BackButton /> : <Logo size="lg" />}
+        <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/today'))} />
+        {direct ? null : <Logo size="lg" />}
       </View>
 
       <Text variant="eyebrow" color="orangeDark">

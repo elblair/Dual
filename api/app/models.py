@@ -22,6 +22,8 @@ class User(Base):
     # The id of a preset avatar (the picker comes later). None = the default initial avatar.
     avatar: Mapped[str | None] = mapped_column(String(32), nullable=True)
     city: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    # Settings > "Show me on Explore": suggested to others and my live duals in the Explore feed. On by default.
+    show_on_explore: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     # Set when the person deleted their account. The row stays so the duels their friends had with them keep their history;
     # everything personal is wiped (logic.delete_account) and they show as "Deleted user".
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

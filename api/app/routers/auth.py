@@ -24,6 +24,7 @@ def _me(user: User) -> MeOut:
         interests=logic.interests_of(user),
         avatar=user.avatar,
         city=user.city,
+        show_on_explore=user.show_on_explore,
     )
 
 
