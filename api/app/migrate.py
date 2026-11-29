@@ -24,7 +24,7 @@ NEW_COLUMNS = {
         "creator_declined_day": "INTEGER",
         "opponent_declined_day": "INTEGER",
     },
-    "checkins": {"has_photo": "BOOLEAN NOT NULL DEFAULT FALSE"},
+    "checkins": {"has_photo": "BOOLEAN NOT NULL DEFAULT FALSE", "amount": "FLOAT"},
     "users": {
         "email_verified_at": "TIMESTAMP", "bio": "VARCHAR(160)", "interests": "VARCHAR(500)", "avatar": "VARCHAR(32)",
         "city": "VARCHAR(60)",

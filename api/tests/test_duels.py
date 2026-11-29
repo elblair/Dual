@@ -143,7 +143,7 @@ def test_confirming_each_others_check_ins(active_duel):
 
     seen_by_sam = sam.duel(duel_id)
     assert seen_by_sam["theirDays"] == []  # but not on Sam's until Sam confirms
-    assert seen_by_sam["theirPending"] == {"minutes": 20, "note": "", "dayIndex": 0, "photo": False}
+    assert seen_by_sam["theirPending"] == {"minutes": 20, "note": "", "amount": None, "dayIndex": 0, "photo": False}
 
     confirmed = sam.post(f"/duels/{duel_id}/confirm").json()
     assert confirmed["theirDays"] == [0] and confirmed["theirPending"] is None

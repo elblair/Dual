@@ -4,7 +4,7 @@ import { Redirect } from 'expo-router';
 import { Check, Info, X } from 'lucide-react-native';
 import { Avatar, BackButton, Button, Card, ErrorBanner, ErrorView, LoadingView, Screen, Text } from '@/components';
 import { useData, useDuels, useMe, usePhoto, type Duel } from '@/data';
-import { friendName, hobbyLabel } from '@/lib/duel';
+import { friendName, hobbyLabel, loggedText } from '@/lib/duel';
 import { whenLabel } from '@/lib/dates';
 import { photoUri } from '@/lib/photo';
 import { useRefresh } from '@/lib/useRefresh';
@@ -104,7 +104,7 @@ export default function ConfirmScreen() {
               <Avatar name={name} tone="opponent" size="md" />
               <View style={{ flex: 1, gap: t.spacing.hairline }}>
                 <Text variant="bodyStrong">
-                  {name} practiced {d.theirPending?.minutes} min
+                  {d.theirPending ? `${name} ${d.unit ? 'logged' : 'practiced'} ${loggedText(d, d.theirPending)}` : name}
                 </Text>
                 <Text variant="caption" color="muted">
                   {hobbyLabel(d)} · Day {Math.min((entry?.dayIndex ?? d.today) + 1, d.lengthDays)}

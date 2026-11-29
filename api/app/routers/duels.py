@@ -7,7 +7,7 @@ from app import logic
 from app.db import get_db
 from app.logic import DomainError
 from app.models import Duel, User
-from app.schemas import CheckinDetailsIn, CreateDuelIn, DuelOut, PhotoCheckinIn, PhotoOut, RematchIn, SuggestIn
+from app.schemas import CheckinDetailsIn, CheckinIn, CreateDuelIn, DuelOut, PhotoCheckinIn, PhotoOut, RematchIn, SuggestIn
 from app.security import current_user, optional_user
 
 router = APIRouter(prefix="/duels", tags=["duels"])
@@ -84,13 +84,21 @@ def _action(fn):
     return handler
 
 
-router.add_api_route("/{duel_id}/checkin", _action(logic.check_in), methods=["POST"], response_model=DuelOut)
 router.add_api_route("/{duel_id}/confirm", _action(logic.confirm_friend), methods=["POST"], response_model=DuelOut)
 router.add_api_route("/{duel_id}/decline", _action(logic.decline_friend), methods=["POST"], response_model=DuelOut)
 router.add_api_route("/{duel_id}/rest", _action(logic.rest_day), methods=["POST"], response_model=DuelOut)
 router.add_api_route("/{duel_id}/pause", _action(logic.pause_duel), methods=["POST"], response_model=DuelOut)
 router.add_api_route("/{duel_id}/resume", _action(logic.resume_duel), methods=["POST"], response_model=DuelOut)
 router.add_api_route("/{duel_id}/forfeit", _action(logic.forfeit_duel), methods=["POST"], response_model=DuelOut)
+
+
+@router.post("/{duel_id}/checkin", response_model=DuelOut)
+def checkin(duel_id: int, body: CheckinIn | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)) -> DuelOut:
+    """Check in (one tap). In a number duel, send the amount; logging again the same day adds to it."""
+    duel = logic.get_duel(db, duel_id, user)
+    logic.check_in(db, duel, user, body.amount if body else None)
+    db.commit()
+    return logic.build_view(db, duel, user)
 
 
 @router.post("/{duel_id}/checkin/details", response_model=DuelOut)
@@ -113,7 +121,7 @@ def rematch(duel_id: int, body: RematchIn, user: User = Depends(current_user), d
 def checkin_photo(duel_id: int, body: PhotoCheckinIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> DuelOut:
     """Check in with a photo (photo duels): the friend sees it and accepts or declines it."""
     duel = logic.get_duel(db, duel_id, user)
-    logic.check_in_photo(db, duel, user, body.image)
+    logic.check_in_photo(db, duel, user, body.image, body.amount)
     db.commit()
     return logic.build_view(db, duel, user)
 

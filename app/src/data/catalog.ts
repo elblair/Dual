@@ -186,3 +186,11 @@ export const VERIFICATIONS: Record<Verification, { label: string; detail: string
   honor: { label: 'Honor system', detail: 'One tap and it counts. Nobody confirms.' },
 };
 export const VERIFICATION_ORDER: Verification[] = ['mutual', 'photo', 'honor'];
+
+/** Number duels. Mirror UNIT_MAX, TARGET_MAX and AMOUNT_MAX (the most one log can add) in api/app/logic.py. */
+export const UNIT_MAX = 24;
+export const TARGET_MAX = 100_000;
+export const AMOUNT_MAX = 10_000;
+
+/** SCRUM-16 "casual" preset on the Hobby step: track a number over a weekend, honor system (no target). */
+export const CASUAL_PRESET = { lengthDays: 2, verification: 'honor' as const };

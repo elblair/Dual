@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { useTheme } from '@/theme';
 import { Text } from './Text';
@@ -20,6 +20,10 @@ export function DurationPicker({ value, onChange }: DurationPickerProps) {
   const t = useTheme();
   const [text, setText] = useState(String(value));
   const [inputFocused, setInputFocused] = useState(false);
+  // Follow a length set elsewhere (the casual preset) while the field isn't being typed in.
+  useEffect(() => {
+    if (!inputFocused) setText(String(value));
+  }, [value, inputFocused]);
 
   const error = (() => {
     const n = parseInt(text, 10);

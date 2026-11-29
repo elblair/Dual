@@ -30,7 +30,7 @@ def test_the_friend_sees_the_details_on_the_pending_check_in(active_duel):
     ari.post(f"/duels/{duel_id}/checkin")
     details(ari, duel_id, 25, "Scales for 10 min, then a song")
     pending = sam.duel(duel_id)["theirPending"]
-    assert pending == {"minutes": 25, "note": "Scales for 10 min, then a song", "dayIndex": 0, "photo": False}
+    assert pending == {"minutes": 25, "note": "Scales for 10 min, then a song", "amount": None, "dayIndex": 0, "photo": False}
     feed = sam.duel(duel_id)["activity"][0]
     assert (feed["who"], feed["minutes"], feed["note"]) == ("them", 25, "Scales for 10 min, then a song")
 

@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Check, Minus, Plus } from 'lucide-react-native';
-import { Button, Card, PlayerRow, Screen, Text, TextField } from '@/components';
+import { Button, Card, PlayerRow, Screen, Text, TextField, TotalBar } from '@/components';
 import { useData, useDuel, useMe } from '@/data';
-import { friendName, myDayStates, myScore, theirDayStates, theirScore } from '@/lib/duel';
+import { amountText, formatAmount, friendName, myDayStates, myScore, theirDayStates, theirScore, totalProgress, totalText } from '@/lib/duel';
 import { useTheme, type Theme } from '@/theme';
 
 /** Round − / + button of the minutes stepper. */
@@ -56,7 +56,11 @@ export default function DoneScreen() {
 
   const a = myScore(duel);
   const b = theirScore(duel);
-  const lead = a === b ? `You’re tied ${a} – ${b}.` : a > b ? `You’re ahead ${a} – ${b}.` : `You’re behind ${a} – ${b}.`;
+  const score = `${formatAmount(a)} – ${formatAmount(b)}`;
+  const lead = a === b ? `You’re tied ${score}.` : a > b ? `You’re ahead ${score}.` : `You’re behind ${score}.`;
+  // A number duel says what today adds up to ("3 drinks today"); logging again adds to it.
+  const title =
+    duel.unit && logged?.amount != null ? `${amountText(logged.amount, duel.unit)} today` : `Day ${Math.min(duel.today + 1, duel.lengthDays)} logged`;
 
   return (
     <Screen scroll contentStyle={{ alignItems: 'center' }}>
@@ -75,7 +79,9 @@ export default function DoneScreen() {
         <Check size={t.sizes.icon.hero} color={t.colors.white} strokeWidth={1} />
       </View>
 
-      <Text variant="titleLg">Day {Math.min(duel.today + 1, duel.lengthDays)} logged</Text>
+      <Text variant="titleLg" align="center">
+        {title}
+      </Text>
       <Text variant="body" color="muted" align="center">
         {duel.verification === 'honor'
           ? `It counts right away. ${lead}`
@@ -87,6 +93,12 @@ export default function DoneScreen() {
       <Card variant="surface" style={{ alignSelf: 'stretch', paddingHorizontal: t.spacing.s18, paddingVertical: t.spacing.xxl, gap: t.spacing.md }}>
         <PlayerRow name={me.name} label="You" avatarTone="you" dotsTone="you" days={myDayStates(duel)} avatarSize="xs" />
         <PlayerRow name={friendName(duel)} avatarTone="opponent" dotsTone="opponent" days={theirDayStates(duel)} avatarSize="xs" />
+        {duel.unit ? (
+          <>
+            <TotalBar label="You" tone="you" value={totalText(duel, a)} progress={totalProgress(duel, a)} />
+            <TotalBar label={friendName(duel)} tone="opponent" value={totalText(duel, b)} progress={totalProgress(duel, b)} />
+          </>
+        ) : null}
       </Card>
 
       <View style={{ flex: 1 }} />
@@ -97,9 +109,11 @@ export default function DoneScreen() {
             <View style={{ flex: 1, gap: t.spacing.hairline }}>
               <Text variant="label">Add details</Text>
               <Text variant="caption" color="muted">
-                Optional. How long, and a note for {friendName(duel)}.
+                {duel.unit ? `Optional. A note for ${friendName(duel)}.` : `Optional. How long, and a note for ${friendName(duel)}.`}
               </Text>
             </View>
+            {/* A number duel already logged its amount: no minutes stepper. */}
+            {duel.unit ? null : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
               <Pressable accessibilityRole="button" accessibilityLabel="Fewer minutes" onPress={() => step(-5)} style={[stepButton(t)]}>
                 <Minus size={t.sizes.icon.sm} color={t.colors.ink} strokeWidth={2.4} />
@@ -111,6 +125,7 @@ export default function DoneScreen() {
                 <Plus size={t.sizes.icon.sm} color={t.colors.ink} strokeWidth={2.4} />
               </Pressable>
             </View>
+            )}
           </View>
           <TextField
             label="Note (optional)"

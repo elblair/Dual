@@ -49,9 +49,11 @@ export interface DataSource {
   /** Delete a pending invite I created (before anyone accepted it). */
   cancelInvite(id: string): Promise<void>;
 
-  checkIn(id: string): Promise<Duel>;
-  /** Check in with a photo (photo duels). `image` is base64 JPEG/PNG/WebP, already shrunk by the app. */
-  checkInPhoto(id: string, image: string): Promise<Duel>;
+  /** Check in. A number duel needs `amount` (logging again the same day adds to it); a yes/no duel sends none. */
+  checkIn(id: string, amount?: number): Promise<Duel>;
+  /** Check in with a photo (photo duels). `image` is base64 JPEG/PNG/WebP, already shrunk by the app. Number duels send
+   *  the amount with it (one photo a day). */
+  checkInPhoto(id: string, image: string, amount?: number): Promise<Duel>;
   /** Decline the friend's photo check-in waiting for me: it is removed and they can retake it today. */
   declineFriend(id: string): Promise<Duel>;
   /** The photo of a check-in on a day: mine or my friend's. */

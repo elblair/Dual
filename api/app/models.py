@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, UniqueConstraint, false
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, LargeBinary, String, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -62,7 +62,8 @@ class Duel(Base):
     opponent_declined_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # compete (there is a winner) | together (shared progress, no winner)
     mode: Mapped[str] = mapped_column(String(12), default="compete", server_default="compete")
-    # Optional numeric goal: what is counted ("miles") and the target per period. None = a plain yes/no check-in.
+    # Optional numeric goal: what is counted ("miles") and a target total for the whole duel (optional). unit None = a
+    # plain yes/no check-in. In a number duel each check-in logs an amount and the higher total wins.
     unit: Mapped[str | None] = mapped_column(String(24), nullable=True)
     target: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Custom hobby name when hobby_id is 'custom'. None for catalog hobbies.
@@ -98,6 +99,8 @@ class Checkin(Base):
     confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
     minutes: Mapped[int] = mapped_column(Integer)
     note: Mapped[str] = mapped_column(String(200), default="")
+    # Number duels: how much was logged that day (logging again the same day adds to it). None in a yes/no duel.
+    amount: Mapped[float | None] = mapped_column(Float, nullable=True)
     # True when the check-in came with a photo (photo verification); the image itself is in CheckinPhoto.
     has_photo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime)

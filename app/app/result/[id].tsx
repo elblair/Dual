@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronRight, RefreshCw, Trophy, Users, type LucideIcon } from 'lucide-react-native';
-import { Button, Card, ErrorView, LoadingView, PlayerRow, Screen, Text } from '@/components';
+import { Button, Card, ErrorView, LoadingView, PlayerRow, Screen, Text, TotalBar } from '@/components';
 import { useData, useDuel, useMe } from '@/data';
-import { easierGoalFor, friendName, goalText, hobbyLabel, myDayStates, myScore, theirDayStates, theirScore } from '@/lib/duel';
+import { amountText, easierGoalFor, formatAmount, friendName, goalText, hobbyLabel, myDayStates, myScore, theirDayStates, theirScore, totalProgress, totalText } from '@/lib/duel';
 import { duelHref } from '@/lib/routes';
 import { useOnboarding } from '@/state/onboarding';
 import { useTheme } from '@/theme';
@@ -42,28 +42,36 @@ export default function ResultScreen() {
   const a = myScore(duel);
   const b = theirScore(duel);
   const opp = friendName(duel);
+  const [sa, sb] = [formatAmount(a), formatAmount(b)];
 
   const forfeited = duel.result?.forfeitedBy === 'me';
   const title = forfeited
     ? `${opp} won by forfeit`
     : duel.result?.winner === 'me'
-      ? `You won, ${a} – ${b}`
+      ? `You won, ${sa} – ${sb}`
       : duel.result?.winner === 'them'
-        ? `${opp} won, ${b} – ${a}`
-        : `It’s a tie, ${a} – ${b}`;
+        ? `${opp} won, ${sb} – ${sa}`
+        : `It’s a tie, ${sa} – ${sb}`;
   const subtitle = forfeited
     ? 'You waved the white flag.'
     : duel.result?.forfeitedBy === 'them'
       ? `${opp} waved the white flag.`
-      : `You practiced ${a} ${a === 1 ? 'day' : 'days'}, ${opp} practiced ${b}.`;
+      : duel.unit
+        ? `You logged ${amountText(a, duel.unit)}, ${opp} logged ${amountText(b, duel.unit)}.`
+        : `You practiced ${a} ${a === 1 ? 'day' : 'days'}, ${opp} practiced ${b}.`;
 
   const allOptions: { key: Next; icon: LucideIcon; title: string; sub: string }[] = [
     { key: 'rematch', icon: RefreshCw, title: 'Rematch', sub: `Same goal: ${goalText(duel)}` },
     { key: 'easier', icon: Trophy, title: 'Easier win', sub: `${easierGoalFor(duel)}, same friend` },
     { key: 'new', icon: Users, title: 'New friend', sub: 'Challenge someone else' },
   ];
-  // Someone who deleted their account can't get a rematch: only "New friend" is left.
-  const options = duel.opponent?.deleted ? allOptions.filter((o) => o.key === 'new') : allOptions;
+  // Someone who deleted their account can't get a rematch: only "New friend" is left. "Easier win" lowers the minutes,
+  // which a number duel doesn't use, so it isn't offered there.
+  const options = duel.opponent?.deleted
+    ? allOptions.filter((o) => o.key === 'new')
+    : duel.unit
+      ? allOptions.filter((o) => o.key !== 'easier')
+      : allOptions;
   const next = options.some((o) => o.key === picked) ? picked : options[0].key;
   const buttonLabel = next === 'rematch' ? 'Send rematch' : next === 'easier' ? 'Send the easier dual' : 'Pick a friend';
 
@@ -100,6 +108,12 @@ export default function ResultScreen() {
       <Card variant="surface" style={{ paddingHorizontal: t.spacing.s18, paddingVertical: t.spacing.xxl, gap: t.spacing.md }}>
         <PlayerRow name={me.name} label="You" avatarTone="you" dotsTone="you" days={myDayStates(duel)} avatarSize="xs" />
         <PlayerRow name={opp} avatarTone="opponent" dotsTone="opponent" days={theirDayStates(duel)} avatarSize="xs" />
+        {duel.unit ? (
+          <>
+            <TotalBar label="You" tone="you" value={totalText(duel, a)} progress={totalProgress(duel, a)} />
+            <TotalBar label={opp} tone="opponent" value={totalText(duel, b)} progress={totalProgress(duel, b)} />
+          </>
+        ) : null}
       </Card>
 
       <Text variant="headingSm">What’s next?</Text>

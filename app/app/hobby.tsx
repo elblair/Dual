@@ -1,8 +1,10 @@
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Avatar, BackButton, Button, CategoryPicker, DurationPicker, FrequencyPicker, GoalCard, Logo, MetricInput, Screen, Text, VerificationPicker } from '@/components';
+import { PartyPopper } from 'lucide-react-native';
+import { Avatar, BackButton, Button, Card, CategoryPicker, DurationPicker, FrequencyPicker, GoalCard, Logo, MetricInput, Screen, Text, VerificationPicker } from '@/components';
 import { useMe } from '@/data';
-import { CUSTOM_HOBBY_ID, defaultGoal, minutesFromText } from '@/data/catalog';
+import { CASUAL_PRESET, CUSTOM_HOBBY_ID, defaultGoal, minutesFromText } from '@/data/catalog';
+import { numberGoal } from '@/lib/duel';
 import { useChallenge } from '@/lib/useChallenge';
 import { useOnboarding } from '@/state/onboarding';
 import { useTheme } from '@/theme';
@@ -38,7 +40,20 @@ export default function HobbyScreen() {
     router.push('/friend');
   }
 
-  const displayGoal = goal ?? defaultGoal(hobby.id, minutes, customHobby ?? undefined);
+  const countWhat = unit?.trim() || null;
+  const displayGoal = goal ?? (countWhat ? numberGoal(countWhat, target) : defaultGoal(hobby.id, minutes, customHobby ?? undefined));
+  // "Track a number" needs to say what is counted before the invite can go.
+  const numberMissing = unit !== null && !countWhat;
+  const casualOn =
+    unit !== null && lengthDays === CASUAL_PRESET.lengthDays && verification === CASUAL_PRESET.verification && frequency === 'daily';
+  function casual() {
+    setUnit(unit ?? '');
+    setTarget(null);
+    setFrequency('daily');
+    setTimesPerWeek(null);
+    setLengthDays(CASUAL_PRESET.lengthDays);
+    setVerification(CASUAL_PRESET.verification);
+  }
 
   return (
     <Screen scroll gap="loose">
@@ -66,6 +81,30 @@ export default function HobbyScreen() {
         customName={customHobby ?? ''}
         onCustomName={setCustomHobby}
       />
+
+      {/* SCRUM-16: a quick casual duel, a count over a weekend on the honor system. */}
+      <Pressable accessibilityRole="button" accessibilityState={{ selected: casualOn }} onPress={casual}>
+        <Card
+          variant="surface"
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: t.spacing.lg,
+            borderWidth: t.borders.thick,
+            borderColor: casualOn ? t.colors.maroon : t.colors.mutedSoft,
+          }}
+        >
+          <PartyPopper size={t.sizes.icon.xl} color={casualOn ? t.colors.maroon : t.colors.muted} strokeWidth={2} />
+          <View style={{ flex: 1, gap: t.spacing.hairline }}>
+            <Text variant="bodyStrong">{casualOn ? 'Casual count is on' : 'Just for fun? Count something'}</Text>
+            <Text variant="caption" color="muted">
+              {casualOn
+                ? 'Type what you count below. Most in the weekend wins.'
+                : `Most push-ups, pages or coffees in a weekend: ${CASUAL_PRESET.lengthDays} days, honor system.`}
+            </Text>
+          </View>
+        </Card>
+      </Pressable>
 
       <GoalCard
         goal={displayGoal}
@@ -107,7 +146,7 @@ export default function HobbyScreen() {
         </Text>
       ) : null}
 
-      {isCustom && !customHobby?.trim() ? (
+      {(isCustom && !customHobby?.trim()) || numberMissing ? (
         <Button label={direct ? (chosen ? `Invite ${chosen.name}` : 'Send by text') : 'Next: pick a friend'} disabled />
       ) : direct ? (
         <Button label={chosen ? `Invite ${chosen.name}` : 'Send by text'} disabled={sending} onPress={() => send(chosen)} />
