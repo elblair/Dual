@@ -1,12 +1,13 @@
 import { Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Calendar, Check, Clock, Flame, Hourglass, Pause, Trophy, Users } from 'lucide-react-native';
+import { Calendar, Check, Clock, Flame, Hourglass, HeartHandshake, Pause, Trophy, Users } from 'lucide-react-native';
 import { Avatar, BackButton, Button, Card, CancelInvite, Dots, ErrorBanner, ErrorView, LoadingView, Screen, Text, TotalBar } from '@/components';
+import { MODES } from '@/data/catalog';
 import { useData, useDuel, useMe } from '@/data';
 import { shortDate, whenLabel } from '@/lib/dates';
 import { resultHref } from '@/lib/routes';
 import { hobbyIcons } from '@/lib/hobbyIcons';
-import { friendName, goalText, hobbyLabel, howCheckInsWork, lastDayName, leadLabel, loggedText, countsSlots, myDayStates, pendingInviteLabel, myScore, scoreText, scoringText, theirDayStates, theirScore, totalProgress, totalText, weekdayLetters } from '@/lib/duel';
+import { friendName, goalText, hobbyLabel, howCheckInsWork, lastDayName, leadLabel, loggedText, countsSlots, myDayStates, pendingInviteLabel, scoreText, scoringText, theirDayStates, totalRows, weekdayLetters } from '@/lib/duel';
 import { useRefresh } from '@/lib/useRefresh';
 import { useTheme } from '@/theme';
 
@@ -49,7 +50,13 @@ export default function DuelScreen() {
     },
   ];
   const scoring = scoringText(duel);
-  if (scoring) info.splice(1, 0, { icon: Trophy, label: 'Scoring', value: `${scoring}. Log as often as you like: it adds up.` });
+  if (scoring) {
+    info.splice(1, 0, {
+      icon: duel.mode === 'together' ? HeartHandshake : Trophy,
+      label: MODES[duel.mode].label,
+      value: duel.unit ? `${scoring}. Log as often as you like: it adds up.` : `${scoring}. ${MODES[duel.mode].detail}`,
+    });
+  }
 
   return (
     <Screen scroll gap="loose" refresh={{ refreshing, onRefresh }}>
@@ -72,7 +79,7 @@ export default function DuelScreen() {
         }}
       >
         <Text variant="eyebrow" color="muted">
-          {duel.status === 'finished' ? 'Finished' : duel.status === 'pending' ? pendingInviteLabel(duel) : `Day ${dayNumber} of ${duel.lengthDays}`} · Friendly
+          {duel.status === 'finished' ? 'Finished' : duel.status === 'pending' ? pendingInviteLabel(duel) : `Day ${dayNumber} of ${duel.lengthDays}`} · {duel.mode === 'together' ? 'Together' : 'Friendly'}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.gutter }}>
           <View style={{ alignItems: 'center', gap: t.spacing.s6 }}>
@@ -110,8 +117,9 @@ export default function DuelScreen() {
         </View>
         {duel.unit && duel.status !== 'pending' ? (
           <View style={{ alignSelf: 'stretch', gap: t.spacing.md }}>
-            <TotalBar label="You" tone="you" value={totalText(duel, myScore(duel))} progress={totalProgress(duel, myScore(duel))} />
-            <TotalBar label={friendName(duel)} tone="opponent" value={totalText(duel, theirScore(duel))} progress={totalProgress(duel, theirScore(duel))} />
+            {totalRows(duel).map(({ key, ...row }) => (
+              <TotalBar key={key} {...row} />
+            ))}
           </View>
         ) : null}
         {duel.status !== 'pending' ? (

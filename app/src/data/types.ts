@@ -60,8 +60,12 @@ export interface Photo {
 }
 
 export interface DuelResult {
-  winner: 'me' | 'them' | 'tie';
+  /** Null in a Together duel (nobody wins). */
+  winner: 'me' | 'them' | 'tie' | null;
   forfeitedBy: 'me' | 'them' | null;
+  /** Together duels: who completed the goal (every check-in done, or the shared total reached the target). Null in a
+   *  Compete duel and in a Together number duel without a target. */
+  completed: 'both' | 'me' | 'them' | 'neither' | null;
 }
 
 export interface Duel {

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { DEFAULT_HOBBY_ID, hobbyById, MINUTE_OPTIONS, type Hobby } from '@/data/catalog';
-import type { Frequency, Verification } from '@/data/types';
+import type { DuelMode, Frequency, Verification } from '@/data/types';
 
 /** Who the player picked in the friend search (null = invite someone by text). */
 export interface PickedFriend {
@@ -33,6 +33,9 @@ interface OnboardingState {
   setUnit: (u: string | null) => void;
   target: number | null;
   setTarget: (n: number | null) => void;
+  /** Compete (a winner) or Together (no winner, both aim to finish it). */
+  mode: DuelMode;
+  setMode: (m: DuelMode) => void;
   /** How check-ins are verified; the friend accepts it or suggests another. */
   verification: Verification;
   setVerification: (v: Verification) => void;
@@ -60,6 +63,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<number | null>(null);
   const [lengthDays, setLengthDays] = useState(7);
   const [verification, setVerification] = useState<Verification>('mutual');
+  const [mode, setMode] = useState<DuelMode>('compete');
   const [friend, setFriend] = useState<PickedFriend | null>(null);
   const [pendingCode, setPendingCode] = useState<string | null>(null);
 
@@ -75,6 +79,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     setMinutes(MINUTE_OPTIONS[2]);
     setLengthDays(7);
     setVerification('mutual');
+    setMode('compete');
     setGoal(null);
     setCustomHobby(null);
     setFrequency('daily');
@@ -106,13 +111,15 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
       setLengthDays,
       verification,
       setVerification,
+      mode,
+      setMode,
       friend,
       setFriend,
       pendingCode,
       setPendingCode,
       reset,
     }),
-    [hobbyId, minutes, goal, customHobby, frequency, timesPerWeek, unit, target, lengthDays, verification, friend, pendingCode, pickHobby, reset],
+    [hobbyId, minutes, goal, customHobby, frequency, timesPerWeek, unit, target, lengthDays, verification, mode, friend, pendingCode, pickHobby, reset],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

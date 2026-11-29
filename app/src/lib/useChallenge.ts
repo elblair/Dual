@@ -26,7 +26,7 @@ async function copyText(text: string) {
 export function useChallenge() {
   const data = useData();
   const router = useRouter();
-  const { hobby, minutes, goal, customHobby, frequency, timesPerWeek, unit, target, lengthDays, verification, reset } = useOnboarding();
+  const { hobby, minutes, goal, customHobby, frequency, timesPerWeek, unit, target, lengthDays, verification, mode, reset } = useOnboarding();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   /** Set when the share sheet was cancelled (iOS reports it): the code exists but was not sent, so we stay on the screen. */
@@ -38,7 +38,9 @@ export function useChallenge() {
   const countWhat = unit?.trim();
   // A number duel is a count ("Most push-ups for 2 days"); otherwise the daily minutes.
   const message = countWhat
-    ? `${numberGoal(countWhat, target)} ${lengthLabel}: think you can beat me? Dual me! ${hobby.emoji}`
+    ? mode === 'together'
+      ? `${numberGoal(countWhat, target, mode)} ${lengthLabel}: want to do it with me? ${hobby.emoji}`
+      : `${numberGoal(countWhat, target)} ${lengthLabel}: think you can beat me? Dual me! ${hobby.emoji}`
     : `I’m ${hobby.id === 'custom' ? 'doing ' : ''}${hobbyName} ${minutes} min a day ${lengthLabel}. Dual me so I don’t quit? ${hobby.emoji}`;
 
   async function send(friend: PickedFriend | null) {
@@ -55,6 +57,7 @@ export function useChallenge() {
         frequency,
         timesPerWeek,
         verification,
+        mode,
         unit,
         target,
         friendId: friend?.id ?? null,

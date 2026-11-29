@@ -189,8 +189,8 @@ def test_pause_and_resume(active_duel, db):
 def test_forfeit_ends_the_duel_and_the_friend_wins(active_duel):
     ari, sam, duel_id = active_duel
     f = ari.post(f"/duels/{duel_id}/forfeit").json()
-    assert f["status"] == "finished" and f["result"] == {"winner": "them", "forfeitedBy": "me"}
-    assert sam.duel(duel_id)["result"] == {"winner": "me", "forfeitedBy": "them"}
+    assert f["status"] == "finished" and f["result"] == {"winner": "them", "forfeitedBy": "me", "completed": None}
+    assert sam.duel(duel_id)["result"] == {"winner": "me", "forfeitedBy": "them", "completed": None}
     assert ari.post(f"/duels/{duel_id}/checkin").status_code == 400
 
 
@@ -229,7 +229,7 @@ def test_a_duel_finishes_after_day_seven_with_the_winner_by_check_ins(active_due
         ari.duel(duel_id)
     final = ari.duel(duel_id)
     assert final["status"] == "finished" and final["today"] == 7
-    assert final["result"] == {"winner": "me", "forfeitedBy": None}
+    assert final["result"] == {"winner": "me", "forfeitedBy": None, "completed": None}
     assert (len(final["myDays"]), len(final["theirDays"])) == (7, 4)
     assert sam.duel(duel_id)["result"]["winner"] == "them"
 
@@ -239,7 +239,7 @@ def test_an_even_duel_is_a_tie(active_duel, db):
     ari.post(f"/duels/{duel_id}/checkin")
     sam.post(f"/duels/{duel_id}/checkin")
     backdate(db, duel_id, 7)
-    assert ari.duel(duel_id)["result"] == {"winner": "tie", "forfeitedBy": None}
+    assert ari.duel(duel_id)["result"] == {"winner": "tie", "forfeitedBy": None, "completed": None}
 
 
 def test_no_result_while_the_duel_is_running(active_duel):

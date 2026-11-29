@@ -1,7 +1,7 @@
 import { Pressable, View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { PartyPopper } from 'lucide-react-native';
-import { Avatar, BackButton, Button, Card, CategoryPicker, DurationPicker, FrequencyPicker, GoalCard, Logo, MetricInput, Screen, Text, VerificationPicker } from '@/components';
+import { Avatar, BackButton, Button, Card, CategoryPicker, DurationPicker, FrequencyPicker, GoalCard, Logo, MetricInput, ModePicker, Screen, Text, VerificationPicker } from '@/components';
 import { useMe } from '@/data';
 import { CASUAL_PRESET, CUSTOM_HOBBY_ID, defaultGoal, minutesFromText } from '@/data/catalog';
 import { numberGoal } from '@/lib/duel';
@@ -25,6 +25,7 @@ export default function HobbyScreen() {
     unit, setUnit, target, setTarget,
     lengthDays, setLengthDays,
     verification, setVerification,
+    mode, setMode,
   } = useOnboarding();
   const { data: me, loading } = useMe();
   const { friendId, friendName, via } = useLocalSearchParams<{ friendId?: string; friendName?: string; via?: string }>();
@@ -41,7 +42,7 @@ export default function HobbyScreen() {
   }
 
   const countWhat = unit?.trim() || null;
-  const displayGoal = goal ?? (countWhat ? numberGoal(countWhat, target) : defaultGoal(hobby.id, minutes, customHobby ?? undefined));
+  const displayGoal = goal ?? (countWhat ? numberGoal(countWhat, target, mode) : defaultGoal(hobby.id, minutes, customHobby ?? undefined));
   // "Track a number" needs to say what is counted before the invite can go.
   const numberMissing = unit !== null && !countWhat;
   const casualOn =
@@ -121,6 +122,8 @@ export default function HobbyScreen() {
         onReset={() => setGoal(null)}
       />
 
+      <ModePicker value={mode} onChange={setMode} />
+
       <FrequencyPicker
         frequency={frequency}
         timesPerWeek={timesPerWeek}
@@ -131,7 +134,7 @@ export default function HobbyScreen() {
 
       <VerificationPicker value={verification} onChange={setVerification} />
 
-      <MetricInput unit={unit} target={target} onUnit={setUnit} onTarget={setTarget} />
+      <MetricInput unit={unit} target={target} mode={mode} onUnit={setUnit} onTarget={setTarget} />
 
       <View style={{ flex: 1 }} />
 

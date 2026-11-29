@@ -4,7 +4,7 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronRight, RefreshCw, Trophy, Users, type LucideIcon } from 'lucide-react-native';
 import { Button, Card, ErrorView, LoadingView, PlayerRow, Screen, Text, TotalBar } from '@/components';
 import { useData, useDuel, useMe } from '@/data';
-import { amountText, easierGoalFor, formatAmount, friendName, goalText, hobbyLabel, myDayStates, myScore, theirDayStates, theirScore, totalProgress, totalText } from '@/lib/duel';
+import { amountText, easierGoalFor, formatAmount, friendName, goalText, hobbyLabel, isTogether, myDayStates, myScore, teamTotal, theirDayStates, theirScore, totalRows } from '@/lib/duel';
 import { duelHref } from '@/lib/routes';
 import { useOnboarding } from '@/state/onboarding';
 import { useTheme } from '@/theme';
@@ -45,14 +45,36 @@ export default function ResultScreen() {
   const [sa, sb] = [formatAmount(a), formatAmount(b)];
 
   const forfeited = duel.result?.forfeitedBy === 'me';
-  const title = forfeited
+  // Together: nobody wins; the title says who completed the goal (the shared total, in a number duel).
+  const team = duel.unit ? amountText(teamTotal(duel), duel.unit) : '';
+  const done = duel.result?.completed;
+  const togetherTitle =
+    done === 'both'
+      ? duel.unit
+        ? 'You did it together!'
+        : 'You both made it!'
+      : done === 'me'
+        ? `You made it, ${opp} didn’t`
+        : done === 'them'
+          ? `${opp} made it, you didn’t`
+          : done === 'neither'
+            ? 'Not this time'
+            : `${team} together`;
+  const togetherSubtitle = duel.unit
+    ? `You logged ${amountText(a, duel.unit)}, ${opp} logged ${amountText(b, duel.unit)}: ${team} together${duel.target ? ` of ${amountText(duel.target, duel.unit)}` : ''}.`
+    : `You checked in ${a} of ${duel.slots}, ${opp} ${b} of ${duel.slots}.`;
+  const title = isTogether(duel)
+    ? togetherTitle
+    : forfeited
     ? `${opp} won by forfeit`
     : duel.result?.winner === 'me'
       ? `You won, ${sa} – ${sb}`
       : duel.result?.winner === 'them'
         ? `${opp} won, ${sb} – ${sa}`
         : `It’s a tie, ${sa} – ${sb}`;
-  const subtitle = forfeited
+  const subtitle = isTogether(duel) && !duel.result?.forfeitedBy
+    ? togetherSubtitle
+    : forfeited
     ? 'You waved the white flag.'
     : duel.result?.forfeitedBy === 'them'
       ? `${opp} waved the white flag.`
@@ -62,7 +84,7 @@ export default function ResultScreen() {
 
   const allOptions: { key: Next; icon: LucideIcon; title: string; sub: string }[] = [
     { key: 'rematch', icon: RefreshCw, title: 'Rematch', sub: `Same goal: ${goalText(duel)}` },
-    { key: 'easier', icon: Trophy, title: 'Easier win', sub: `${easierGoalFor(duel)}, same friend` },
+    { key: 'easier', icon: Trophy, title: isTogether(duel) ? 'Easier goal' : 'Easier win', sub: `${easierGoalFor(duel)}, same friend` },
     { key: 'new', icon: Users, title: 'New friend', sub: 'Challenge someone else' },
   ];
   // Someone who deleted their account can't get a rematch: only "New friend" is left. "Easier win" lowers the minutes,
@@ -110,8 +132,9 @@ export default function ResultScreen() {
         <PlayerRow name={opp} avatarTone="opponent" dotsTone="opponent" days={theirDayStates(duel)} avatarSize="xs" />
         {duel.unit ? (
           <>
-            <TotalBar label="You" tone="you" value={totalText(duel, a)} progress={totalProgress(duel, a)} />
-            <TotalBar label={opp} tone="opponent" value={totalText(duel, b)} progress={totalProgress(duel, b)} />
+            {totalRows(duel).map(({ key, ...row }) => (
+              <TotalBar key={key} {...row} />
+            ))}
           </>
         ) : null}
       </Card>

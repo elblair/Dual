@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Avatar, BackButton, Card, ErrorView, LoadingView, Screen, Text, VerificationAnswer } from '@/components';
 import { useDuelByCode, useMe } from '@/data';
-import { VERIFICATIONS } from '@/data/catalog';
+import { MODES, VERIFICATIONS } from '@/data/catalog';
 import { goalText, hobbyLabel, scoringText } from '@/lib/duel';
 import { useOnboarding } from '@/state/onboarding';
 import { useTheme } from '@/theme';
@@ -50,8 +50,9 @@ export default function AcceptScreen() {
     ['Length', `${duel.lengthDays} days, starts when you accept`],
     ['Check-ins', VERIFICATIONS[duel.verification].label],
   ];
+  // The mode, so the friend knows what they agree to (Compete has a winner, Together doesn't).
   const scoring = scoringText(duel);
-  if (scoring) rows.splice(2, 0, ['Scoring', scoring]);
+  rows.splice(2, 0, ['Mode', scoring ? `${MODES[duel.mode].label} · ${scoring}` : `${MODES[duel.mode].label} · ${MODES[duel.mode].detail}`]);
 
   return (
     <Screen scroll background="surface" contentStyle={{ alignItems: 'center' }}>
@@ -64,13 +65,13 @@ export default function AcceptScreen() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.xl }}>
         <Avatar name={challenger.name} tone="you" size="xxl" ring="white" />
         <Text variant="subheading" color="orange" style={{ fontFamily: t.fonts.bold }}>
-          VS
+          {duel.mode === 'together' ? '&' : 'VS'}
         </Text>
         <Avatar name={me?.name ?? '?'} tone="opponent" size="xxl" ring="white" />
       </View>
 
       <Text variant="title" align="center">
-        {challenger.name} challenged you
+        {duel.mode === 'together' ? `${challenger.name} invited you to do it together` : `${challenger.name} challenged you`}
       </Text>
 
       <Card variant="white" style={{ alignSelf: 'stretch', paddingHorizontal: 0, paddingVertical: 0, overflow: 'hidden' }}>

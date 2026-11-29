@@ -308,7 +308,7 @@ export function createMockSource(): DataSource {
       act(id, (d) => {
         d.status = 'finished';
         d.today = 7;
-        d.result = { winner: 'them', forfeitedBy: 'me' };
+        d.result = d.mode === 'together' ? { winner: null, forfeitedBy: 'me', completed: 'neither' } : { winner: 'them', forfeitedBy: 'me', completed: null };
         return d;
       }),
     rematch(id, kind) {

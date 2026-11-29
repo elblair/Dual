@@ -5,7 +5,7 @@ import { Minus, Plus } from 'lucide-react-native';
 import { BackButton, Button, Card, ErrorView, LoadingView, Screen, Text, TotalBar } from '@/components';
 import { useData, useDuel } from '@/data';
 import { AMOUNT_MAX } from '@/data/catalog';
-import { amountText, checkedInToday, formatAmount, friendName, goalText, hobbyLabel, myScore, totalProgress, totalText } from '@/lib/duel';
+import { amountText, checkedInToday, formatAmount, friendName, goalText, hobbyLabel, totalRows, withText } from '@/lib/duel';
 import { parseAmount } from '@/lib/amount';
 import { doneHref } from '@/lib/routes';
 import { useTheme } from '@/theme';
@@ -76,7 +76,7 @@ export default function LogScreen() {
       <View style={{ gap: t.spacing.s6 }}>
         <Text variant="cardTitle">{goalText(duel)}</Text>
         <Text variant="small" color="muted">
-          {`${hobbyLabel(duel)} · vs ${friendName(duel)}${today != null ? ` · ${amountText(today, unit)} today so far` : ''}`}
+          {`${hobbyLabel(duel)} · ${withText(duel)}${today != null ? ` · ${amountText(today, unit)} today so far` : ''}`}
         </Text>
       </View>
 
@@ -108,7 +108,9 @@ export default function LogScreen() {
       </Card>
 
       <Card variant="outline" style={{ gap: t.spacing.lg }}>
-        <TotalBar label="You" tone="you" value={totalText(duel, myScore(duel))} progress={totalProgress(duel, myScore(duel))} />
+        {totalRows(duel).map(({ key, ...row }) => (
+          <TotalBar key={key} {...row} />
+        ))}
         <Text variant="caption" color="muted">
           {duel.verification === 'honor'
             ? 'Honor system: it counts as soon as you log it.'

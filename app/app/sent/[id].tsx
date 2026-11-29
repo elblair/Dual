@@ -5,7 +5,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Hourglass, Share2 } from 'lucide-react-native';
 import { Avatar, Button, Card, CancelInvite, ErrorView, LoadingView, Pill, Screen, Text, VerificationAnswer } from '@/components';
 import { useData, useDuel, useMe } from '@/data';
-import { DUEL_DAYS, VERIFICATIONS } from '@/data/catalog';
+import { DUEL_DAYS, MODES, VERIFICATIONS } from '@/data/catalog';
 import { goalText, hobbyLabel, pendingInviteLabel, scoringText } from '@/lib/duel';
 import { duelHref } from '@/lib/routes';
 import { useTheme } from '@/theme';
@@ -47,8 +47,9 @@ export default function SentScreen() {
     ['Length', `${duel.lengthDays || DUEL_DAYS} days`],
     ['Check-ins', VERIFICATIONS[duel.verification].label],
   ];
+  // The mode, so the friend knows what they agree to (Compete has a winner, Together doesn't).
   const scoring = scoringText(duel);
-  if (scoring) rows.splice(2, 0, ['Scoring', scoring]);
+  rows.splice(2, 0, ['Mode', scoring ? `${MODES[duel.mode].label} · ${scoring}` : `${MODES[duel.mode].label} · ${MODES[duel.mode].detail}`]);
 
   async function copyCode() {
     if (!duel?.inviteCode) return;
@@ -67,7 +68,7 @@ export default function SentScreen() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.xl }}>
         <Avatar name={me.name} tone="you" size="xxl" />
         <Text variant="subheading" color="orange" style={{ fontFamily: t.fonts.bold }}>
-          VS
+          {duel.mode === 'together' ? '&' : 'VS'}
         </Text>
         {friend ? (
           <Avatar name={friend.name} tone="opponent" size="xxl" />
