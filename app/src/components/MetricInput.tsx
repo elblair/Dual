@@ -22,9 +22,9 @@ export function MetricInput({ unit, target, onUnit, onTarget, mode = 'compete' }
   const t = useTheme();
   const tracking = unit !== null;
   const [rawTarget, setRawTarget] = useState(target != null ? String(target) : '');
-  // Clear the field when the target is cleared elsewhere (switching to "Check in", the casual preset).
+  // Follow a target set elsewhere (switching to "Check in" clears it, a template fills it in).
   useEffect(() => {
-    if (target == null) setRawTarget('');
+    setRawTarget(target != null ? String(target) : '');
   }, [target]);
 
   function commitTarget(raw: string) {

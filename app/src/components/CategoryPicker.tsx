@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { CATEGORIES, categoryOf, searchCatalog, type Hobby } from '@/data/catalog';
 import { categoryIconRotation, categoryIcons } from '@/lib/hobbyIcons';
@@ -64,6 +64,12 @@ export function CategoryPicker({ value, onChange, multiple = false, showCustom, 
   const [query, setQuery] = useState('');
   // Start with the category of the current pick open, so the choice is visible.
   const [openId, setOpenId] = useState<string | null>(() => categoryOf(value[0] ?? '')?.id ?? null);
+  // A pick made elsewhere (a template) opens its category, so the chosen hobby is visible.
+  const picked = value[0];
+  useEffect(() => {
+    const category = categoryOf(picked ?? '')?.id;
+    if (category) setOpenId(category);
+  }, [picked]);
   const searching = query.trim().length > 0;
   const results = searchCatalog(query);
 

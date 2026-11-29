@@ -1,5 +1,5 @@
 /** The fixed choices the app offers (not user data): hobbies and daily-minute options. */
-import type { DuelMode, Verification } from './types';
+import type { DuelMode, Frequency, Verification } from './types';
 
 /** Every duel lasts this many days (the API enforces the same rule and sends it back as `lengthDays`). */
 export const DUEL_DAYS = 7;
@@ -198,5 +198,52 @@ export const MODES: Record<DuelMode, { label: string; detail: string }> = {
   together: { label: 'Together', detail: 'No winner: you both aim to finish it. Numbers add up to one shared total.' },
 };
 
-/** SCRUM-16 "casual" preset on the Hobby step: track a number over a weekend, honor system (no target). */
-export const CASUAL_PRESET = { lengthDays: 2, verification: 'honor' as const };
+
+/**
+ * Challenge templates (SCRUM-46): a fixed catalog of starting points on the Hobby step, not user data (no seeded duels
+ * or fake people). Picking one fills in the hobby, goal, pace, length, mode, verification and number; everything stays
+ * editable, and "Start from scratch" goes back to the defaults. `goal` null = the suggestion built from the settings.
+ */
+export interface ChallengeTemplate {
+  id: string;
+  title: string;
+  hobbyId: string;
+  goal: string | null;
+  minutes: number;
+  frequency: Frequency;
+  timesPerWeek: number | null;
+  lengthDays: number;
+  mode: DuelMode;
+  verification: Verification;
+  /** A number duel: what is counted and an optional target total. Null = a plain check-in. */
+  unit: string | null;
+  target: number | null;
+}
+
+const template = (t: Omit<ChallengeTemplate, 'goal' | 'minutes' | 'frequency' | 'timesPerWeek' | 'unit' | 'target'> & Partial<ChallengeTemplate>): ChallengeTemplate => ({
+  goal: null,
+  minutes: 20,
+  frequency: 'daily',
+  timesPerWeek: null,
+  unit: null,
+  target: null,
+  ...t,
+});
+
+export const TEMPLATES: ChallengeTemplate[] = [
+  template({ id: 'run-100', title: 'Run 100 miles together', hobbyId: 'running', lengthDays: 30, mode: 'together', verification: 'mutual', unit: 'miles', target: 100 }),
+  template({ id: 'gym-3x', title: 'Gym 3 times a week', hobbyId: 'gym', goal: 'Hit the gym 3 times a week', minutes: 45, frequency: 'perWeek', timesPerWeek: 3, lengthDays: 28, mode: 'compete', verification: 'photo' }),
+  template({ id: 'guitar-30', title: '30-day practice streak', hobbyId: 'guitar', minutes: 20, lengthDays: 30, mode: 'compete', verification: 'mutual' }),
+  template({ id: 'read-pages', title: 'Most pages in 2 weeks', hobbyId: 'reading', lengthDays: 14, mode: 'compete', verification: 'honor', unit: 'pages' }),
+  template({ id: 'language-15', title: '15 min of a language a day', hobbyId: 'spanish', minutes: 15, lengthDays: 14, mode: 'together', verification: 'honor' }),
+  template({ id: 'meditate-week', title: 'Meditate together for a week', hobbyId: 'meditation', minutes: 10, lengthDays: 7, mode: 'together', verification: 'honor' }),
+  // SCRUM-16: the casual count over a weekend.
+  template({ id: 'weekend-count', title: 'Weekend push-up count', hobbyId: 'gym', lengthDays: 2, mode: 'compete', verification: 'honor', unit: 'push-ups' }),
+];
+
+/** "30 days · Together · 100 miles", built from the template's own fields. */
+export function templateSummary(t: ChallengeTemplate): string {
+  const pace = t.frequency === 'weekly' ? 'once a week' : t.frequency === 'perWeek' ? `${t.timesPerWeek}x a week` : null;
+  const what = t.unit ? (t.target ? `${t.target.toLocaleString('en-US')} ${t.unit}` : `most ${t.unit}`) : `${t.minutes} min`;
+  return [`${t.lengthDays} days`, MODES[t.mode].label, VERIFICATIONS[t.verification].label, what, pace].filter(Boolean).join(' · ');
+}

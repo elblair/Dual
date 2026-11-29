@@ -1,9 +1,9 @@
-import { Pressable, View } from 'react-native';
+import { useState } from 'react';
+import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { PartyPopper } from 'lucide-react-native';
-import { Avatar, BackButton, Button, Card, CategoryPicker, DurationPicker, FrequencyPicker, GoalCard, Logo, MetricInput, ModePicker, Screen, Text, VerificationPicker } from '@/components';
+import { Avatar, BackButton, Button, CategoryPicker, DurationPicker, FrequencyPicker, GoalCard, Logo, MetricInput, ModePicker, Screen, TemplatePicker, Text, VerificationPicker } from '@/components';
 import { useMe } from '@/data';
-import { CASUAL_PRESET, CUSTOM_HOBBY_ID, defaultGoal, minutesFromText } from '@/data/catalog';
+import { CUSTOM_HOBBY_ID, DEFAULT_HOBBY_ID, defaultGoal, MINUTE_OPTIONS, minutesFromText, type ChallengeTemplate } from '@/data/catalog';
 import { numberGoal } from '@/lib/duel';
 import { useChallenge } from '@/lib/useChallenge';
 import { useOnboarding } from '@/state/onboarding';
@@ -33,6 +33,8 @@ export default function HobbyScreen() {
   const chosen = friendId && friendName ? { id: friendId, name: friendName } : null;
   const direct = !!chosen || via === 'text';
   const isCustom = hobby.id === CUSTOM_HOBBY_ID;
+  // The template the settings came from (SCRUM-46); null = from scratch. Every field stays editable either way.
+  const [templateId, setTemplateId] = useState<string | null>(null);
 
   // Nobody gets here without an account: the first screen is sign up / log in.
   if (!me) return loading ? null : <Redirect href="/welcome" />;
@@ -45,15 +47,35 @@ export default function HobbyScreen() {
   const displayGoal = goal ?? (countWhat ? numberGoal(countWhat, target, mode) : defaultGoal(hobby.id, minutes, customHobby ?? undefined));
   // "Track a number" needs to say what is counted before the invite can go.
   const numberMissing = unit !== null && !countWhat;
-  const casualOn =
-    unit !== null && lengthDays === CASUAL_PRESET.lengthDays && verification === CASUAL_PRESET.verification && frequency === 'daily';
-  function casual() {
-    setUnit(unit ?? '');
-    setTarget(null);
+
+  /** Fill in every setting from a template (the hobby first: picking a hobby clears a written goal). */
+  function applyTemplate(tpl: ChallengeTemplate) {
+    setHobbyId(tpl.hobbyId);
+    setGoal(tpl.goal);
+    setMinutes(tpl.minutes);
+    setFrequency(tpl.frequency);
+    setTimesPerWeek(tpl.timesPerWeek);
+    setLengthDays(tpl.lengthDays);
+    setMode(tpl.mode);
+    setVerification(tpl.verification);
+    setUnit(tpl.unit);
+    setTarget(tpl.target);
+    setTemplateId(tpl.id);
+  }
+
+  /** Back to the defaults (the friend already picked stays). */
+  function fromScratch() {
+    setHobbyId(DEFAULT_HOBBY_ID);
+    setGoal(null);
+    setMinutes(MINUTE_OPTIONS[2]);
     setFrequency('daily');
     setTimesPerWeek(null);
-    setLengthDays(CASUAL_PRESET.lengthDays);
-    setVerification(CASUAL_PRESET.verification);
+    setLengthDays(7);
+    setMode('compete');
+    setVerification('mutual');
+    setUnit(null);
+    setTarget(null);
+    setTemplateId(null);
   }
 
   return (
@@ -75,6 +97,8 @@ export default function HobbyScreen() {
         </View>
       ) : null}
 
+      <TemplatePicker value={templateId} onPick={applyTemplate} onScratch={fromScratch} />
+
       <CategoryPicker
         value={[hobby.id]}
         onChange={(ids) => setHobbyId(ids[0])}
@@ -82,30 +106,6 @@ export default function HobbyScreen() {
         customName={customHobby ?? ''}
         onCustomName={setCustomHobby}
       />
-
-      {/* SCRUM-16: a quick casual duel, a count over a weekend on the honor system. */}
-      <Pressable accessibilityRole="button" accessibilityState={{ selected: casualOn }} onPress={casual}>
-        <Card
-          variant="surface"
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: t.spacing.lg,
-            borderWidth: t.borders.thick,
-            borderColor: casualOn ? t.colors.maroon : t.colors.mutedSoft,
-          }}
-        >
-          <PartyPopper size={t.sizes.icon.xl} color={casualOn ? t.colors.maroon : t.colors.muted} strokeWidth={2} />
-          <View style={{ flex: 1, gap: t.spacing.hairline }}>
-            <Text variant="bodyStrong">{casualOn ? 'Casual count is on' : 'Just for fun? Count something'}</Text>
-            <Text variant="caption" color="muted">
-              {casualOn
-                ? 'Type what you count below. Most in the weekend wins.'
-                : `Most push-ups, pages or coffees in a weekend: ${CASUAL_PRESET.lengthDays} days, honor system.`}
-            </Text>
-          </View>
-        </Card>
-      </Pressable>
 
       <GoalCard
         goal={displayGoal}
