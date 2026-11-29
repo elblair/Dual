@@ -1,3 +1,9 @@
+/** My local calendar date as YYYY-MM-DD (habit check-ins count on the person's own day). */
+export function localDay(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 /** "Sunday, Nov 15" (the eyebrow on Today uppercases it). */
 export function todayLabel(now = new Date()): string {
   return now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });

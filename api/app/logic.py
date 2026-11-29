@@ -159,6 +159,9 @@ def delete_account(db: Session, user: User) -> None:
         db.delete(code)
     for purchase in db.scalars(select(Purchase).where(Purchase.user_id == user.id)).all():
         db.delete(purchase)
+    from app import habits  # habits imports logic, so not at the top
+
+    habits.forget(db, user)
     user.name = ""
     user.email = None
     user.password_hash = None

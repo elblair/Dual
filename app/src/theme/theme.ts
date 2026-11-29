@@ -262,6 +262,8 @@ const sizes = {
   textArea: 96, // minimum height of a multi-line text field (Edit profile bio)
   checkBadge: 72, // "Verified" check (Verify)
   personCard: 110, // "People to motivate you" card width (Explore)
+  habitCard: 150, // a community habit card in the Explore carousel
+  habitTitle: 40, // two lines of a habit card's title, so the cards line up
   // The "dot buddies" mark: two rounded pills (you blue, them maroon-bright) with tiny faces. xl = empty states.
   logo: {
     sm: { barWidth: 9, barHeight: 14, barGap: 2, textGap: 4, font: 14 },

@@ -1,6 +1,7 @@
 import { storage } from '@/lib/storage';
+import { localDay } from '@/lib/dates';
 import type { DataSource } from './source';
-import type { Duel, Explore, Groups, Me, Photo, Shop, Stats, UserHit } from './types';
+import type { Duel, Explore, Groups, Habit, HabitDetail, Me, Photo, Shop, Stats, UserHit } from './types';
 
 const TOKEN_KEY = 'dual.token';
 /** Generous on purpose: the free Render tier takes about a minute to wake up after being idle. */
@@ -175,5 +176,10 @@ export function createApiSource(baseUrl: string): DataSource {
     getGroups: () => request<Groups>('GET', '/groups'),
     getShop: () => request<Shop>('GET', '/shop'),
     buyItem: (id) => mutate<Shop>('POST', `/shop/${encodeURIComponent(id)}/buy`),
+    getHabits: () => request<Habit[]>('GET', `/habits?today=${localDay()}`),
+    getHabit: (id) => request<HabitDetail>('GET', `/habits/${encodeURIComponent(id)}?today=${localDay()}`),
+    joinHabit: (id) => mutate<HabitDetail>('POST', `/habits/${encodeURIComponent(id)}/join?today=${localDay()}`),
+    leaveHabit: (id) => mutate<HabitDetail>('POST', `/habits/${encodeURIComponent(id)}/leave?today=${localDay()}`),
+    habitCheckIn: (id) => mutate<HabitDetail>('POST', `/habits/${encodeURIComponent(id)}/checkin`, { day: localDay() }),
   };
 }

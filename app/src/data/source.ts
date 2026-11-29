@@ -1,4 +1,4 @@
-import type { AuthInput, CreateDuelInput, Duel, Explore, Groups, Me, Photo, ProfileInput, RegisterInput, Shop, Stats, UserHit, Verification } from './types';
+import type { AuthInput, CreateDuelInput, Duel, Explore, Groups, Habit, HabitDetail, Me, Photo, ProfileInput, RegisterInput, Shop, Stats, UserHit, Verification } from './types';
 
 /**
  * The one interface the app talks to. `apiSource` (FastAPI + Neon) is the real thing; `mockSource` is an explicit
@@ -80,4 +80,12 @@ export interface DataSource {
   getShop(): Promise<Shop>;
   /** Buy a piece with coins (needs its rank). Resolves with the shop after the purchase. */
   buyItem(id: string): Promise<Shop>;
+  /** Community habits on Explore: mine first, then the ones that suit my interests. */
+  getHabits(): Promise<Habit[]>;
+  /** One habit with its full leaderboard. */
+  getHabit(id: string): Promise<HabitDetail>;
+  joinHabit(id: string): Promise<HabitDetail>;
+  leaveHabit(id: string): Promise<HabitDetail>;
+  /** Check in today (my local date). */
+  habitCheckIn(id: string): Promise<HabitDetail>;
 }

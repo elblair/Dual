@@ -50,7 +50,7 @@ def test_people_who_share_interests_come_first(make_player, db):
     interests(max_, ["cooking"])
 
     people = explore(me)["people"]
-    assert [p["name"] for p in people] == ["Kim", "Lou"]  # Max shares nothing and isn't new
+    assert [p["name"] for p in people] == ["Kim", "Lou", "Max"]  # Max shares nothing and isn't new: anyone comes last
     assert people[0]["sharedInterests"] == ["guitar", "running"]  # in my order
     assert people[0]["mutualCount"] == 0 and people[0]["isNew"] is False
     assert "@" in people[0]["emailHint"]
@@ -72,7 +72,9 @@ def test_a_pending_invite_hides_the_person_but_is_not_a_friendship(make_player, 
     make_old(db, sam, kim)
     me.challenge(sam)
     kim.challenge(sam)
-    assert explore(me)["people"] == []
+    # Sam is hidden (I invited them); Kim isn't a friend of a friend through a pending invite, so just "anyone"
+    people = explore(me)["people"]
+    assert [p["name"] for p in people] == ["Kim"] and people[0]["mutualCount"] == 0
 
 
 def test_new_accounts_fill_in_when_nothing_is_shared(make_player):

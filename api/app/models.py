@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, LargeBinary, String, UniqueConstraint, false
+from sqlalchemy import Boolean, Date, DateTime, false, Float, ForeignKey, Integer, LargeBinary, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -145,4 +145,29 @@ class Purchase(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     item_id: Mapped[str] = mapped_column(String(32))
     price: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class HabitMember(Base):
+    """Someone in a community habit (app/habits.py HABITS): they show on its leaderboard."""
+
+    __tablename__ = "habit_members"
+    __table_args__ = (UniqueConstraint("habit_id", "user_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    habit_id: Mapped[str] = mapped_column(String(32), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    joined_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class HabitCheckin(Base):
+    """One day done on a community habit, on the person's own calendar day."""
+
+    __tablename__ = "habit_checkins"
+    __table_args__ = (UniqueConstraint("habit_id", "user_id", "day"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    habit_id: Mapped[str] = mapped_column(String(32), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    day: Mapped[date] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime)
