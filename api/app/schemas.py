@@ -46,6 +46,9 @@ class PersonOut(CamelModel):
 class PendingOut(CamelModel):
     minutes: int
     note: str
+    day_index: int
+    # A photo check-in: the friend looks at it (GET /duels/{id}/photo/{day}?who=them) before accepting or declining.
+    photo: bool = False
 
 
 class ResultOut(CamelModel):
@@ -63,6 +66,7 @@ class ActivityOut(CamelModel):
     # Whether it has been confirmed ("you confirm each other"; day rollover confirms everything too).
     confirmed: bool
     day_index: int
+    photo: bool = False
 
 
 class DuelOut(CamelModel):
@@ -78,6 +82,10 @@ class DuelOut(CamelModel):
     # Only when frequency is perWeek.
     times_per_week: int | None
     verification: Verification
+    # While pending: who proposed the current method. "them" = I can accept it or suggest another; "me" = waiting for them.
+    verification_proposed_by: Literal["me", "them"]
+    # My photo check-in for today was declined by the friend (I can retake it).
+    declined_today: bool
     mode: DuelMode
     # What is counted ("miles") and the target per period; both None for a plain yes/no check-in.
     unit: str | None
@@ -147,6 +155,24 @@ class CreateDuelIn(CamelModel):
     friend_id: str | None = Field(default=None, max_length=32)
     # How many days the duel runs (1–365). Defaults to 7.
     length_days: int = Field(default=7, ge=1, le=365)
+
+
+class SuggestIn(CamelModel):
+    """Suggest a different verification method for a pending duel (the other side then accepts it or suggests another)."""
+
+    verification: Verification
+
+
+class PhotoCheckinIn(CamelModel):
+    """A photo check-in: the image as base64 (JPEG, PNG or WebP; the app shrinks it to about 1000 px first)."""
+
+    image: str = Field(min_length=1, max_length=4_000_000)
+
+
+class PhotoOut(CamelModel):
+    content_type: str
+    # The image as base64 (the app shows it as a data: URI).
+    data: str
 
 
 class CheckinDetailsIn(CamelModel):

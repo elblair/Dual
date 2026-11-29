@@ -1,5 +1,7 @@
 """Duel rules. Mirrors app/src/data/mockSource.ts (the opt-in mock) so both behave the same way."""
 
+import base64
+import binascii
 import re
 import secrets
 import threading
@@ -10,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.models import Checkin, Duel, EmailCode, RestDay, User
+from app.models import Checkin, CheckinPhoto, Duel, EmailCode, RestDay, User
 from app.progression import (
     TIERS,
     XP_PER_CHECKIN,
@@ -29,6 +31,7 @@ from app.schemas import (
     LeaderRowOut,
     PendingOut,
     PersonOut,
+    PhotoOut,
     RivalOut,
     ResultOut,
     StatsOut,
@@ -44,6 +47,7 @@ TIMES_PER_WEEK_RANGE = (2, 6)  # "N times a week"; once a week is frequency "wee
 UNIT_MAX = 24  # characters, after trimming ("miles", "pages")
 TARGET_MAX = 100_000
 ACTIVITY_LIMIT = 6  # check-ins shown in "Recent check-ins"
+PHOTO_MAX_BYTES = 2_000_000  # after decoding; the app sends about 100-300 KB
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O/1/I/L
 
 
@@ -134,6 +138,10 @@ def delete_account(db: Session, user: User) -> None:
             db.delete(duel)
         elif duel.status in ("active", "paused"):
             finish(duel, forfeited_by=_side(duel, user))
+        for checkin in duel.checkins:  # my photos are personal: removed, the check-ins themselves stay in the history
+            if checkin.user_id == user.id and checkin.has_photo:
+                checkin.photo = None
+                checkin.has_photo = False
     code = db.get(EmailCode, user.id)
     if code is not None:
         db.delete(code)
@@ -269,7 +277,7 @@ def build_view(db: Session, duel: Duel, viewer: User | None) -> DuelOut:
     their_pending = None
     if pending:
         latest = max(pending, key=lambda c: c.day_index)
-        their_pending = PendingOut(minutes=latest.minutes, note=latest.note)
+        their_pending = PendingOut(minutes=latest.minutes, note=latest.note, day_index=latest.day_index, photo=latest.has_photo)
     my_rest = sorted(r.day_index for r in duel.rest_days if is_player and r.user_id == viewer_id)
     newest_first = sorted(duel.checkins, key=lambda c: (c.created_at, c.id or 0), reverse=True)[:ACTIVITY_LIMIT] if is_player else []
     activity = [
@@ -280,6 +288,7 @@ def build_view(db: Session, duel: Duel, viewer: User | None) -> DuelOut:
             created_at=_iso(c.created_at),
             confirmed=c.confirmed,
             day_index=c.day_index,
+            photo=c.has_photo,
         )
         for c in newest_first
     ]
@@ -296,6 +305,8 @@ def build_view(db: Session, duel: Duel, viewer: User | None) -> DuelOut:
         result = ResultOut(winner=winner, forfeited_by=forfeited)
 
     paused_until = _iso(duel.paused_at + timedelta(days=7)) if duel.paused_at else None
+    proposer_id = duel.creator_id if duel.verification_by == "creator" else duel.opponent_id
+    my_declined_day = duel.creator_declined_day if is_creator else duel.opponent_declined_day
 
     return DuelOut(
         id=str(duel.id),
@@ -307,6 +318,8 @@ def build_view(db: Session, duel: Duel, viewer: User | None) -> DuelOut:
         frequency=duel.frequency,
         times_per_week=duel.times_per_week,
         verification=duel.verification,
+        verification_proposed_by="me" if viewer_id is not None and viewer_id == proposer_id else "them",
+        declined_today=is_player and my_declined_day == duel.today and duel.today not in my_days,
         mode=duel.mode,
         unit=duel.unit,
         target=duel.target,
@@ -541,21 +554,49 @@ def cancel_invite(db: Session, duel_id: int, user: User) -> None:
     db.delete(duel)
 
 
-def accept_duel(db: Session, duel: Duel, user: User) -> Duel:
+def _answer_turn(duel: Duel, user: User) -> None:
+    """Check that it is this user's turn to answer the verification on a pending duel: the invited friend answers the
+    creator's proposal, the creator answers the friend's suggestion."""
     if duel.status != "pending":
         raise DomainError("This duel was already accepted.")
+    if duel.verification_by == "opponent":
+        if duel.creator_id != user.id:
+            raise DomainError("Waiting for your friend to answer your suggestion.", status=409)
+        return
     if duel.creator_id == user.id:
         raise DomainError("You can’t accept your own challenge. Send the code to a friend.")
     if duel.opponent_id and duel.opponent_id != user.id:
         raise DomainError("This invite is for someone else.", status=403)
-    duel.opponent_id = user.id
+
+
+def suggest_verification(db: Session, duel: Duel, user: User, method: str) -> Duel:
+    """Suggest a different verification method instead of accepting. Back and forth: the other side then accepts it (the
+    duel starts) or suggests another. Someone with the code of an open invite becomes its invited friend by suggesting."""
+    _answer_turn(duel, user)
+    if method == duel.verification:
+        raise DomainError("That is already the method. Accept it, or pick a different one.")
+    if duel.creator_id != user.id:
+        duel.opponent_id = user.id
+        duel.verification_by = "opponent"
+    else:
+        duel.verification_by = "creator"
+    duel.verification = method
+    return duel
+
+
+def accept_duel(db: Session, duel: Duel, user: User) -> Duel:
+    """Accept the pending duel with its current verification method. Usually the invited friend; the creator when the
+    friend suggested a different method."""
+    _answer_turn(duel, user)
+    if duel.creator_id != user.id:
+        duel.opponent_id = user.id
     duel.status = "active"
     duel.started_at = utcnow()
     duel.today = 0
     return duel
 
 
-def check_in(db: Session, duel: Duel, user: User) -> Duel:
+def _check_in_allowed(duel: Duel, user: User) -> None:
     if duel.status != "active":
         raise DomainError("This duel is not active.")
     if duel.today > duel.length_days - 1:
@@ -570,10 +611,94 @@ def check_in(db: Session, duel: Duel, user: User) -> Duel:
         week = duel.today // 7
         if sum(1 for c in duel.checkins if c.user_id == user.id and c.day_index // 7 == week) >= week_quotas(duel)[week]:
             raise DomainError("You have done all your check-ins for this week.")
-    duel.checkins.append(
-        Checkin(user_id=user.id, day_index=duel.today, confirmed=False, minutes=duel.minutes, note="", created_at=utcnow())
+
+
+def _set_declined_day(duel: Duel, side: str, day: int | None) -> None:
+    if side == "creator":
+        duel.creator_declined_day = day
+    else:
+        duel.opponent_declined_day = day
+
+
+def _add_checkin(duel: Duel, user: User, has_photo: bool = False) -> Checkin:
+    # The honor system needs no confirmation: a check-in counts at once. Mutual and photo wait for the friend.
+    checkin = Checkin(
+        user_id=user.id,
+        day_index=duel.today,
+        confirmed=duel.verification == "honor",
+        minutes=duel.minutes,
+        note="",
+        has_photo=has_photo,
+        created_at=utcnow(),
     )
+    duel.checkins.append(checkin)
+    _set_declined_day(duel, _side(duel, user), None)
+    return checkin
+
+
+def check_in(db: Session, duel: Duel, user: User) -> Duel:
+    """The one-tap check-in (mutual and honor duels). A photo duel needs check_in_photo."""
+    _check_in_allowed(duel, user)
+    if duel.verification == "photo":
+        raise DomainError("This duel uses photo check-ins: add a photo to check in.")
+    _add_checkin(duel, user)
     return duel
+
+
+def decode_photo(image: str) -> tuple[bytes, str]:
+    """The base64 image the app sent, checked: a real JPEG, PNG or WebP under PHOTO_MAX_BYTES. Returns (bytes, type)."""
+    if image.startswith("data:"):
+        image = image.split(",", 1)[-1]
+    try:
+        data = base64.b64decode(image, validate=True)
+    except (binascii.Error, ValueError):
+        raise DomainError("That photo could not be read. Try another one.", status=422)
+    if len(data) > PHOTO_MAX_BYTES:
+        raise DomainError("That photo is too large. Try another one.", status=413)
+    if data.startswith(b"\xff\xd8\xff"):
+        return data, "image/jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return data, "image/png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return data, "image/webp"
+    raise DomainError("Only JPEG, PNG or WebP photos can be used.", status=422)
+
+
+def check_in_photo(db: Session, duel: Duel, user: User, image: str) -> Duel:
+    """Check in with a photo (photo duels). The friend looks at it and accepts or declines it."""
+    _check_in_allowed(duel, user)
+    if duel.verification != "photo":
+        raise DomainError("This duel doesn’t use photo check-ins.")
+    data, content_type = decode_photo(image)
+    checkin = _add_checkin(duel, user, has_photo=True)
+    checkin.photo = CheckinPhoto(content_type=content_type, data=data, created_at=utcnow())
+    return duel
+
+
+def decline_friend(db: Session, duel: Duel, user: User) -> Duel:
+    """Decline the friend's photo check-in that is waiting for me. It is removed (the photo too), so it doesn't count,
+    and the friend sees it was declined and can retake it the same day."""
+    if duel.status != "active":
+        raise DomainError("This duel is not active.")
+    if duel.verification != "photo":
+        raise DomainError("Only photo check-ins can be declined.")
+    other = duel.opponent_id if duel.creator_id == user.id else duel.creator_id
+    pending = [c for c in duel.checkins if c.user_id == other and not c.confirmed]
+    if not pending:
+        raise DomainError("There is no check-in waiting for you.")
+    latest = max(pending, key=lambda c: c.day_index)
+    duel.checkins.remove(latest)
+    _set_declined_day(duel, "opponent" if duel.creator_id == user.id else "creator", latest.day_index)
+    return duel
+
+
+def photo_for(db: Session, duel: Duel, user: User, day: int, who: str) -> PhotoOut:
+    """The photo of my check-in or my friend's on a given day."""
+    owner = user.id if who == "me" else (duel.opponent_id if duel.creator_id == user.id else duel.creator_id)
+    checkin = next((c for c in duel.checkins if c.user_id == owner and c.day_index == day), None)
+    if checkin is None or not checkin.has_photo or checkin.photo is None:
+        raise DomainError("Photo not found.", status=404)
+    return PhotoOut(content_type=checkin.photo.content_type, data=base64.b64encode(checkin.photo.data).decode("ascii"))
 
 
 def add_check_in_details(db: Session, duel: Duel, user: User, minutes: int, note: str) -> Duel:

@@ -223,6 +223,7 @@ const sizes = {
   dot: { md: 14, lg: 18 },
   dotGap: 6,
   dotsMax: 14, // more check-ins than this (a long duel) show as a bar with a count instead of dots
+  photo: 300, // check-in photo height (photo check-in, confirm)
   numberField: { days: 40, digit: 32 }, // small number inputs on the Hobby step (duel length, times a week)
   backButton: 40,
   radio: 22,

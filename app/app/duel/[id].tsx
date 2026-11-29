@@ -6,7 +6,7 @@ import { useData, useDuel, useMe } from '@/data';
 import { shortDate, whenLabel } from '@/lib/dates';
 import { resultHref } from '@/lib/routes';
 import { hobbyIcons } from '@/lib/hobbyIcons';
-import { friendName, goalText, hobbyLabel, lastDayName, leadLabel, countsSlots, myDayStates, pendingInviteLabel, myScore, theirDayStates, theirScore, weekdayLetters } from '@/lib/duel';
+import { friendName, goalText, hobbyLabel, howCheckInsWork, lastDayName, leadLabel, countsSlots, myDayStates, pendingInviteLabel, myScore, theirDayStates, theirScore, weekdayLetters } from '@/lib/duel';
 import { useRefresh } from '@/lib/useRefresh';
 import { useTheme } from '@/theme';
 
@@ -45,7 +45,7 @@ export default function DuelScreen() {
     {
       icon: Users,
       label: 'How check-ins work',
-      value: `${friendName(duel)} confirms yours, you confirm theirs. A day counts for you once they confirm it.`,
+      value: howCheckInsWork(duel),
     },
   ];
 

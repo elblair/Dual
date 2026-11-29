@@ -77,7 +77,11 @@ export default function DoneScreen() {
 
       <Text variant="titleLg">Day {Math.min(duel.today + 1, duel.lengthDays)} logged</Text>
       <Text variant="body" color="muted" align="center">
-        {friendName(duel)} gets a tap to confirm it. {lead}
+        {duel.verification === 'honor'
+          ? `It counts right away. ${lead}`
+          : duel.verification === 'photo'
+          ? `${friendName(duel)} sees your photo and accepts it. ${lead}`
+          : `${friendName(duel)} gets a tap to confirm it. ${lead}`}
       </Text>
 
       <Card variant="surface" style={{ alignSelf: 'stretch', paddingHorizontal: t.spacing.s18, paddingVertical: t.spacing.xxl, gap: t.spacing.md }}>

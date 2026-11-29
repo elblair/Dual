@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { dataSource } from './dataSource';
 import type { DataSource } from './source';
-import type { Duel, Groups, Me, Stats } from './types';
+import type { Duel, Groups, Me, Photo, Stats } from './types';
 
 const VersionContext = createContext(0);
 
@@ -70,6 +70,16 @@ export function useDuel(id: string | undefined): Query<Duel> {
 
 export function useDuelByCode(code: string | undefined): Query<Duel> {
   return useQuery(useCallback(() => (code ? dataSource.getDuelByCode(code) : Promise.reject(new Error('No code'))), [code]));
+}
+
+/** The photo of a check-in (mine or my friend's) on a day. Pass no id to skip loading. */
+export function usePhoto(id: string | undefined, day: number | undefined, who: 'me' | 'them'): Query<Photo> {
+  return useQuery(
+    useCallback(
+      () => (id && day !== undefined ? dataSource.getPhoto(id, day, who) : Promise.reject(new Error('No photo'))),
+      [id, day, who],
+    ),
+  );
 }
 
 export function useStats(): Query<Stats> {

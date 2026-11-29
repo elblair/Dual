@@ -1,6 +1,6 @@
 import { CITY_MAX, easierMinutes } from './catalog';
 import type { DataSource } from './source';
-import type { CreateDuelInput, Duel, Groups, Me, Person, ProfileInput, Stats, UserHit } from './types';
+import type { CreateDuelInput, Duel, Groups, Me, Person, Photo, ProfileInput, Stats, UserHit } from './types';
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -35,6 +35,8 @@ export function createMockSource(): DataSource {
   let users = 1;
   const accounts: { id: string; name: string; email: string; password: string; verified: boolean; profile: Pick<Me, 'bio' | 'interests' | 'avatar' | 'city'> }[] = [];
   const listeners = new Set<() => void>();
+  /** Photo check-ins, by `${duelId}:${day}` (only mine: the mock has no friend). */
+  const photos = new Map<string, Photo>();
 
   const notify = () => listeners.forEach((l) => l());
   const fail = (msg: string) => Promise.reject(new Error(msg));
@@ -71,6 +73,8 @@ export function createMockSource(): DataSource {
       frequency: input.frequency ?? 'daily',
       timesPerWeek: input.timesPerWeek ?? null,
       verification: input.verification ?? 'mutual',
+      verificationProposedBy: 'me',
+      declinedToday: false,
       mode: input.mode ?? 'compete',
       unit: input.unit ?? null,
       target: input.target ?? null,
@@ -90,6 +94,21 @@ export function createMockSource(): DataSource {
       pausedUntil: null,
       result: null,
     };
+  }
+
+  /** The checks every check-in shares (the API's _check_in_allowed), then today is logged. */
+  function addCheckIn(d: Duel): Duel {
+    if (d.status !== 'active') throw new Error('This duel is not active.');
+    if (d.myDays.includes(d.today)) throw new Error('You already checked in today.');
+    if (d.myDays.length >= d.slots) throw new Error('You have done all your check-ins for this duel.');
+    if (d.frequency !== 'daily') {
+      const week = Math.floor(d.today / 7);
+      const perWeek = d.frequency === 'weekly' ? 1 : d.timesPerWeek ?? 0;
+      const quota = Math.min(perWeek, d.lengthDays - week * 7, 7);
+      if (d.myDays.filter((day) => Math.floor(day / 7) === week).length >= quota) throw new Error('You have done all your check-ins for this week.');
+    }
+    d.myDays.push(d.today);
+    return d;
   }
 
   const start = (next: Me) => {
@@ -210,16 +229,27 @@ export function createMockSource(): DataSource {
 
     checkIn: (id) =>
       act(id, (d) => {
-        if (d.status !== 'active') throw new Error('This duel is not active.');
-        if (d.myDays.includes(d.today)) throw new Error('You already checked in today.');
-        if (d.myDays.length >= d.slots) throw new Error('You have done all your check-ins for this duel.');
-        if (d.frequency !== 'daily') {
-          const week = Math.floor(d.today / 7);
-          const perWeek = d.frequency === 'weekly' ? 1 : d.timesPerWeek ?? 0;
-          const quota = Math.min(perWeek, d.lengthDays - week * 7, 7);
-          if (d.myDays.filter((day) => Math.floor(day / 7) === week).length >= quota) throw new Error('You have done all your check-ins for this week.');
-        }
-        d.myDays.push(d.today);
+        if (d.verification === 'photo') throw new Error('This duel uses photo check-ins: add a photo to check in.');
+        return addCheckIn(d);
+      }),
+    checkInPhoto: (id, image) =>
+      act(id, (d) => {
+        if (d.verification !== 'photo') throw new Error('This duel doesn’t use photo check-ins.');
+        addCheckIn(d);
+        photos.set(`${d.id}:${d.today}`, { contentType: 'image/jpeg', data: image.replace(/^data:[^,]*,/, '') });
+        return d;
+      }),
+    // The mock has no friend, so nothing ever waits for me to accept or decline.
+    declineFriend: () => fail('There is no check-in waiting for you.'),
+    getPhoto(id, day, who) {
+      const photo = who === 'me' ? photos.get(`${id}:${day}`) : undefined;
+      return photo ? Promise.resolve(clone(photo)) : fail('Photo not found.');
+    },
+    suggestVerification: (id, verification) =>
+      act(id, (d) => {
+        if (d.status !== 'pending') throw new Error('This duel was already accepted.');
+        if (d.verification === verification) throw new Error('That is already the method. Accept it, or pick a different one.');
+        d.verification = verification;
         return d;
       }),
     addCheckInDetails: (id) => act(id, (d) => d),
