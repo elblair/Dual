@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import type { Frequency } from '@/data/types';
 import { useTheme } from '@/theme';
@@ -19,6 +19,10 @@ const OPTIONS: { key: Frequency; label: string }[] = [
 export function FrequencyPicker({ frequency, timesPerWeek, onChange }: FrequencyPickerProps) {
   const t = useTheme();
   const [rawTimes, setRawTimes] = useState(String(timesPerWeek ?? 3));
+  // Follow a value set elsewhere (a template).
+  useEffect(() => {
+    if (timesPerWeek != null) setRawTimes(String(timesPerWeek));
+  }, [timesPerWeek]);
 
   function pickOption(key: Frequency) {
     if (key === 'perWeek') {
