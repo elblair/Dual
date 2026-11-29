@@ -16,6 +16,9 @@ export interface Me {
   city: string | null;
   /** Settings > "Show me on Explore": suggested to others, and my live duals appear in the Explore feed. On by default. */
   showOnExplore: boolean;
+  /** The trophy I wear as my title (its id) and the title text shown under my name; null = none. */
+  titleId: string | null;
+  title: string | null;
 }
 
 /** Edit profile: only the fields you send change; null (or an empty text) clears one. */
@@ -25,6 +28,8 @@ export interface ProfileInput {
   avatar?: string | null;
   city?: string | null;
   showOnExplore?: boolean;
+  /** Wear an earned trophy as my title, or null for none. */
+  titleId?: string | null;
 }
 
 export interface Person {
@@ -36,6 +41,8 @@ export interface Person {
   deleted: boolean;
   /** Their avatar look (see src/avatar/look.ts), or null for the initial. */
   avatar: string | null;
+  /** The title they wear (from a trophy), or null. */
+  title: string | null;
 }
 
 export type DuelStatus = 'pending' | 'active' | 'paused' | 'finished';
@@ -240,6 +247,20 @@ export interface Stats {
   progress: number;
   restDaysPerDuel: number;
   tiers: Tier[];
+  /** Every trophy, earned or not, with my progress (rules: api/app/progression.py TROPHIES). */
+  trophies: Trophy[];
+}
+
+export interface Trophy {
+  id: string;
+  name: string;
+  /** What someone wearing it shows under their name. */
+  title: string;
+  /** How to earn it ("Win 3 duels in a row"). */
+  how: string;
+  goal: number;
+  progress: number;
+  earned: boolean;
 }
 
 export interface Tier {
@@ -272,6 +293,7 @@ export interface LeaderRow {
   wins: number;
   isYou: boolean;
   avatar: string | null;
+  title: string | null;
 }
 
 /** Groups tab: people I have dueled and a wins leaderboard among us. */

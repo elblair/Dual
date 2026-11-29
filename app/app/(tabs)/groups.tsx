@@ -56,9 +56,14 @@ export default function GroupsScreen() {
               {i + 1}
             </Text>
             <Avatar name={r.name} tone={r.tone} size="sm" look={r.avatar} />
-            <Text variant="label" style={{ flex: 1 }}>
-              {r.isYou ? 'You' : r.name}
-            </Text>
+            <View style={{ flex: 1 }}>
+              <Text variant="label">{r.isYou ? 'You' : r.name}</Text>
+              {r.title ? (
+                <Text variant="caption" color="muted">
+                  {r.title}
+                </Text>
+              ) : null}
+            </View>
             <Text variant="smallStrong">
               {r.wins} {r.wins === 1 ? 'win' : 'wins'}
             </Text>
@@ -84,6 +89,11 @@ export default function GroupsScreen() {
           <Avatar name={r.person.name} tone="opponent" size="md" look={r.person.avatar} />
           <View style={{ flex: 1, gap: 1 }}>
             <Text variant="label">{r.person.name}</Text>
+            {r.person.title ? (
+              <Text variant="caption" color="link">
+                {r.person.title}
+              </Text>
+            ) : null}
             {r.level ? (
               <Text variant="captionStrong" color="orangeDark">
                 {r.level}

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.models import Checkin, CheckinPhoto, Duel, EmailCode, RestDay, User
 from app.progression import (
     TIERS,
+    TROPHY_BY_ID,
     XP_PER_CHECKIN,
     XP_PER_CONFIRMED_FRIEND_CHECKIN,
     XP_PER_DUEL_WON,
@@ -128,6 +129,12 @@ def update_profile(user: User, provided: dict) -> None:
         user.city = city or None
 
 
+def title_of(user: User) -> str | None:
+    """The title text someone wears (from a trophy), or None."""
+    rule = TROPHY_BY_ID.get(user.title or "")
+    return rule.title if rule and user.deleted_at is None else None
+
+
 def display_name(user: User) -> str:
     return DELETED_NAME if user.deleted_at is not None else user.name
 
@@ -158,6 +165,7 @@ def delete_account(db: Session, user: User) -> None:
     user.interests = None
     user.avatar = None
     user.city = None
+    user.title = None
     user.deleted_at = utcnow()
 
 
@@ -262,6 +270,7 @@ def person_for(user: User, viewer_id: str | None) -> PersonOut:
         tone="you" if user.id == viewer_id else "opponent",
         deleted=user.deleted_at is not None,
         avatar=user.avatar,
+        title=title_of(user),
     )
 
 
@@ -1008,6 +1017,7 @@ def groups_for(db: Session, user: User) -> GroupsOut:
                 wins=wins[uid],
                 is_you=uid == user.id,
                 avatar=person.avatar,
+                title=title_of(person),
             )
         )
     board.sort(key=lambda r: (-r.wins, r.name))

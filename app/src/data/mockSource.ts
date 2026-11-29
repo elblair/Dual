@@ -33,14 +33,14 @@ export function createMockSource(): DataSource {
   let duels: Duel[] = [];
   let seq = 1;
   let users = 1;
-  const accounts: { id: string; name: string; email: string; password: string; verified: boolean; profile: Pick<Me, 'bio' | 'interests' | 'avatar' | 'city' | 'showOnExplore'> }[] = [];
+  const accounts: { id: string; name: string; email: string; password: string; verified: boolean; profile: Pick<Me, 'bio' | 'interests' | 'avatar' | 'city' | 'showOnExplore' | 'titleId' | 'title'> }[] = [];
   const listeners = new Set<() => void>();
   /** Photo check-ins, by `${duelId}:${day}` (only mine: the mock has no friend). */
   const photos = new Map<string, Photo>();
 
   const notify = () => listeners.forEach((l) => l());
   const fail = (msg: string) => Promise.reject(new Error(msg));
-  const self = (): Person => ({ id: me!.id, name: me!.name, tone: 'you', deleted: false, avatar: me!.avatar });
+  const self = (): Person => ({ id: me!.id, name: me!.name, tone: 'you', deleted: false, avatar: me!.avatar, title: me!.title });
 
   function find(id: string): Duel {
     const d = duels.find((x) => x.id === id);
@@ -81,7 +81,7 @@ export function createMockSource(): DataSource {
       myTotal: input.unit?.trim() ? 0 : null,
       theirTotal: input.unit?.trim() ? 0 : null,
       status: 'pending',
-      opponent: friend ? { id: friend.id, name: friend.name, tone: 'opponent', deleted: false, avatar: null } : null,
+      opponent: friend ? { id: friend.id, name: friend.name, tone: 'opponent', deleted: false, avatar: null, title: null } : null,
       creator: self(),
       viewerIsCreator: true,
       inviteCode: makeCode(new Set(duels.map((d) => d.inviteCode ?? ''))),
@@ -154,7 +154,7 @@ export function createMockSource(): DataSource {
     register({ name, email, password }) {
       if (accounts.some((a) => a.email === email)) return fail('That email already has an account. Try logging in.');
       const id = `u${users++}`;
-      const profile = { bio: null, interests: [], avatar: null, city: null, showOnExplore: true };
+      const profile = { bio: null, interests: [], avatar: null, city: null, showOnExplore: true, titleId: null, title: null };
       accounts.push({ id, name, email, password, verified: false, profile });
       return start({ id, name, email, emailVerified: false, ...profile });
     },
@@ -196,9 +196,15 @@ export function createMockSource(): DataSource {
         if (city.length > CITY_MAX) return fail(`Keep your city under ${CITY_MAX} characters.`);
         next.city = city || null;
       }
+      // The mock has no trophy rules (they live in the API), so nothing is ever earned and no title can be worn.
+      if (input.titleId) return fail('Earn that trophy first.');
+      if ('titleId' in input) {
+        next.titleId = null;
+        next.title = null;
+      }
       const account = accounts.find((a) => a.id === me!.id);
       if (input.showOnExplore !== undefined) next.showOnExplore = input.showOnExplore;
-      if (account) account.profile = { bio: next.bio, interests: next.interests, avatar: next.avatar, city: next.city, showOnExplore: next.showOnExplore };
+      if (account) account.profile = { bio: next.bio, interests: next.interests, avatar: next.avatar, city: next.city, showOnExplore: next.showOnExplore, titleId: next.titleId, title: next.title };
       return start(next);
     },
     // The mock has only one person, so there are no friends' duels to keep: the account and its duels just go.
@@ -358,13 +364,14 @@ export function createMockSource(): DataSource {
         progress: 0,
         restDaysPerDuel: 2,
         tiers: [],
+        trophies: [],
       });
     },
     getGroups(): Promise<Groups> {
       if (!me) return Promise.resolve({ rivals: [], leaderboard: [] });
       return Promise.resolve({
         rivals: [],
-        leaderboard: [{ id: me.id, name: me.name, tone: 'you', wins: duels.filter((d) => d.result?.winner === 'me').length, isYou: true, avatar: me.avatar }],
+        leaderboard: [{ id: me.id, name: me.name, tone: 'you', wins: duels.filter((d) => d.result?.winner === 'me').length, isYou: true, avatar: me.avatar, title: me.title }],
       });
     },
   };

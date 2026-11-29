@@ -25,6 +25,8 @@ class User(Base):
     city: Mapped[str | None] = mapped_column(String(60), nullable=True)
     # Settings > "Show me on Explore": suggested to others and my live duals in the Explore feed. On by default.
     show_on_explore: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    # The trophy I wear as my title (progression.TROPHIES id), shown under my name. None = no title.
+    title: Mapped[str | None] = mapped_column(String(32), nullable=True)
     # Set when the person deleted their account. The row stays so the duels their friends had with them keep their history;
     # everything personal is wiped (logic.delete_account) and they show as "Deleted user".
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

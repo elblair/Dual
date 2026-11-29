@@ -30,6 +30,7 @@ NEW_COLUMNS = {
         "city": "VARCHAR(60)",
         "deleted_at": "TIMESTAMP",
         "show_on_explore": "BOOLEAN NOT NULL DEFAULT TRUE",
+        "title": "VARCHAR(32)",
     },
 }
 

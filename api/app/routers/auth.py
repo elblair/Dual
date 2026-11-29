@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import logic, verification
+from app import logic, trophies, verification
 from app.db import get_db
 from app.logic import DomainError
 from app.models import User
@@ -25,6 +25,8 @@ def _me(user: User) -> MeOut:
         avatar=user.avatar,
         city=user.city,
         show_on_explore=user.show_on_explore,
+        title_id=user.title,
+        title=logic.title_of(user),
     )
 
 
@@ -89,8 +91,10 @@ def me(user: User = Depends(current_user)) -> MeOut:
 
 @router.patch("/me", response_model=MeOut)
 def update_me(body: ProfileIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> MeOut:
-    """Edit profile: bio, interests, avatar and city. Only the fields sent are changed."""
-    logic.update_profile(user, {name: getattr(body, name) for name in body.model_fields_set})
+    """Edit profile: bio, interests, avatar, city and the title I wear. Only the fields sent are changed."""
+    if "title_id" in body.model_fields_set:
+        trophies.set_title(db, user, body.title_id)  # checked first, so a refused title changes nothing else
+    logic.update_profile(user, {name: getattr(body, name) for name in body.model_fields_set if name != "title_id"})
     db.commit()
     return _me(user)
 

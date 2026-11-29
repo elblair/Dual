@@ -22,10 +22,14 @@ class Tier:
     perk: str | None
 
 
+# A full 7-day daily duel with a friend who checks in every day is worth about 300 XP (7 x 10 + 7 x 25 + a win's 50), so
+# the tiers need roughly 2, 4, 8 and 16 such duels (SCRUM-28; before this, one duel was enough for Silver).
 TIERS: tuple[Tier, ...] = (
     Tier("Bronze", 0, 2, None),
-    Tier("Silver", 300, 3, "3 rest days per duel instead of 2"),
-    Tier("Gold", 800, 3, "Start group rivalries (coming later)"),
+    Tier("Silver", 500, 3, "3 rest days per duel instead of 2"),
+    Tier("Gold", 1200, 3, "Start group rivalries (coming later)"),
+    Tier("Platinum", 2500, 3, None),
+    Tier("Diamond", 5000, 3, None),
 )
 
 
@@ -66,3 +70,30 @@ def next_level_for(finished_duels_together: int) -> tuple[str, int] | None:
         if finished_duels_together < minimum:
             return name, minimum - finished_duels_together
     return None
+
+
+# ---- trophies (SCRUM-26): earned from real duels and check-ins, computed on read. Each one can be worn as a title.
+@dataclass(frozen=True)
+class TrophyRule:
+    id: str
+    name: str
+    # Shown under someone's name when they wear this trophy as their title.
+    title: str
+    # How to earn it, in the app's words; {goal} is replaced by the number.
+    how: str
+    goal: int
+
+
+TROPHIES: tuple[TrophyRule, ...] = (
+    TrophyRule("first-step", "First Step", "Rookie", "Check in for the first time", 1),
+    TrophyRule("first-win", "First Win", "Winner", "Win a duel", 1),
+    TrophyRule("perfect-week", "Perfect Week", "Perfectionist", "Fill every dot of a duel", 1),
+    TrophyRule("streak-7", "7-Day Streak", "On Fire", "Check in {goal} days in a row", 7),
+    TrophyRule("streak-30", "30-Day Streak", "Unstoppable", "Check in {goal} days in a row", 30),
+    TrophyRule("hat-trick", "Hat Trick", "Hat Trick Hero", "Win {goal} duels in a row", 3),
+    TrophyRule("social-butterfly", "Social Butterfly", "Social Butterfly", "Duel {goal} different people", 5),
+    TrophyRule("ride-or-die", "Ride or Die", "Ride or Die", "Finish {goal} duels with the same friend", 6),
+    TrophyRule("explorer", "Explorer", "Explorer", "Duel in {goal} different hobbies", 3),
+    TrophyRule("good-sport", "Good Sport", "Good Sport", "Confirm {goal} of your friends' check-ins", 20),
+)
+TROPHY_BY_ID = {t.id: t for t in TROPHIES}

@@ -1,8 +1,9 @@
-import { View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { Pencil, Settings, Shirt } from 'lucide-react-native';
-import { Avatar, AvatarDoll, Card, Chip, ErrorBanner, ErrorView, HeaderButton, LoadingView, Pill, RankCard, Screen, Text } from '@/components';
-import { useDuels, useMe, useStats } from '@/data';
+import { Avatar, AvatarDoll, Card, Chip, ErrorBanner, ErrorView, HeaderButton, LoadingView, Pill, RankCard, Screen, Text, TrophyBadge } from '@/components';
+import { useData, useDuels, useMe, useStats } from '@/data';
 import { HOBBIES } from '@/data/catalog';
 import { hobbyLabel } from '@/lib/duel';
 import { useRefresh } from '@/lib/useRefresh';
@@ -20,6 +21,8 @@ export default function YouScreen() {
   const { data: duels, error: duelsError, loading: duelsLoading, refetch: refetchDuels } = useDuels();
   const { data: stats, error: statsError, loading: statsLoading, refetch: refetchStats } = useStats();
   const { refreshing, onRefresh } = useRefresh(refetchMe, refetchDuels, refetchStats);
+  const data = useData();
+  const [savingTitle, setSavingTitle] = useState(false);
 
   if (meLoading || duelsLoading || statsLoading) {
     return (
@@ -42,6 +45,17 @@ export default function YouScreen() {
   // Interests are hobby ids from the catalog; one the catalog does not know is skipped rather than shown as another hobby.
   const interests = me.interests.flatMap((id) => HOBBIES.filter((h) => h.id === id));
   const look = decodeLook(me.avatar);
+  async function wearTitle(id: string | null) {
+    setSavingTitle(true);
+    try {
+      await data.updateProfile({ titleId: id });
+    } catch {
+      // nothing to do: the title just stays as it was
+    } finally {
+      setSavingTitle(false);
+    }
+  }
+
   const tiles = [
     { value: stats.duelsWon, label: stats.duelsWon === 1 ? 'duel won' : 'duels won' },
     { value: stats.daysCheckedIn, label: stats.daysCheckedIn === 1 ? 'day checked in' : 'days checked in' },
@@ -70,6 +84,11 @@ export default function YouScreen() {
         {look ? null : <Avatar name={me.name} tone="brand" size="xl" ring="orange" />}
         <View style={{ flex: 1, gap: t.spacing.hairline }}>
           <Text variant="heading">{me.name}</Text>
+          {me.title ? (
+            <Text variant="smallStrong" color="link">
+              {me.title}
+            </Text>
+          ) : null}
           {me.city ? (
             <Text variant="small" color="muted">
               {me.city}
@@ -114,6 +133,47 @@ export default function YouScreen() {
       </View>
 
       {stats.tiers.length > 0 ? <RankCard stats={stats} /> : null}
+
+      {stats.trophies.length > 0 ? (
+        <View style={{ gap: t.spacing.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+            <Text variant="label">Trophies</Text>
+            <Text variant="caption" color="muted">
+              {`${stats.trophies.filter((x) => x.earned).length} of ${stats.trophies.length} · tap one you've earned to wear it as your title`}
+            </Text>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.md }}>
+            {stats.trophies.map((x) => {
+              const wearing = me.titleId === x.id;
+              return (
+                <Pressable
+                  key={x.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${x.name}. ${x.earned ? (wearing ? 'Wearing as your title' : 'Earned') : `${x.how}, ${x.progress} of ${x.goal}`}`}
+                  disabled={!x.earned || savingTitle}
+                  onPress={() => wearTitle(wearing ? null : x.id)}
+                  style={{
+                    width: t.sizes.trophyTile,
+                    alignItems: 'center',
+                    gap: t.spacing.xs,
+                    paddingVertical: t.spacing.md,
+                    borderRadius: t.radii.md,
+                    backgroundColor: wearing ? t.colors.maroonTint : 'transparent',
+                  }}
+                >
+                  <TrophyBadge id={x.id} earned={x.earned} />
+                  <Text variant="captionStrong" align="center" color={x.earned ? 'ink' : 'muted'} numberOfLines={2}>
+                    {x.name}
+                  </Text>
+                  <Text variant="micro" align="center" color="muted" numberOfLines={2}>
+                    {x.earned ? (wearing ? 'Your title' : x.title) : x.goal > 1 ? `${x.progress} / ${x.goal}` : x.how}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
     </Screen>
   );
 }
