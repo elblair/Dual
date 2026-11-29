@@ -3,7 +3,7 @@ import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Check, ChevronRight, Flame, Search, Sparkles, Ticket, Users, X } from 'lucide-react-native';
 import { Avatar, buildSlots, Card, Dots, ErrorBanner, ErrorView, FadeIn, LoadingView, PersonRow, Pill, Screen, Text } from '@/components';
-import { useData, useDuels, useExplore, useHabits, useMe, type Duel, type ExplorePerson, type FeedDuel, type UserHit } from '@/data';
+import { useData, useDuels, useExplore, useHabits, useMe, type Duel, type ExplorePerson, type FeedDuel, type OpenDuel, type UserHit } from '@/data';
 import { categoryOf, defaultGoal, easierMinutes, hobbyById, MINUTE_OPTIONS, searchCatalog } from '@/data/catalog';
 import { habitIcon } from '@/lib/habitIcons';
 import { hobbyIconRotation, hobbyIcons } from '@/lib/hobbyIcons';
@@ -67,6 +67,21 @@ export default function ExploreScreen() {
   const { data: duels } = useDuels();
   const { data: explore, error, loading, refetch } = useExplore();
   const { data: habits } = useHabits();
+  const [accepting, setAccepting] = useState<string | null>(null);
+  const [acceptError, setAcceptError] = useState('');
+
+  async function acceptOpen(d: OpenDuel) {
+    setAccepting(d.id);
+    setAcceptError('');
+    try {
+      await data.acceptDuel(d.id);
+      router.push(`/duel/${d.id}`);
+    } catch (e) {
+      setAcceptError(e instanceof Error ? e.message : 'Could not accept. Try again.');
+    } finally {
+      setAccepting(null);
+    }
+  }
   const { refreshing, onRefresh } = useRefresh(refetch);
 
   const [query, setQuery] = useState('');
@@ -296,6 +311,49 @@ export default function ExploreScreen() {
                   );
                 })}
               </ScrollView>
+            </FadeIn>
+          ) : null}
+
+          {/* Duals people posted with "Search for a partner": anyone can accept */}
+          {explore.openDuels.length ? (
+            <FadeIn style={{ gap: t.spacing.lg }}>
+              <View style={{ gap: t.spacing.xs }}>
+                {sectionTitle('Looking for a partner')}
+                <Text variant="small" color="muted">
+                  Accept one and the dual starts right away.
+                </Text>
+              </View>
+              {acceptError ? (
+                <Text variant="caption" color="maroonBright">
+                  {acceptError}
+                </Text>
+              ) : null}
+              {explore.openDuels.map((d) => (
+                <Card key={d.id} variant="surface" style={{ gap: t.spacing.md, padding: t.spacing.lg }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
+                    <Avatar name={d.creator.name} tone="opponent" size="sm" look={d.creator.avatar} />
+                    <View style={{ flex: 1, gap: t.spacing.hairline }}>
+                      <Text variant="label" numberOfLines={1}>
+                        {d.creator.name}
+                      </Text>
+                      {d.creator.title ? (
+                        <Text variant="caption" color="muted">
+                          {d.creator.title}
+                        </Text>
+                      ) : null}
+                    </View>
+                    {d.hobbyId !== 'custom' ? hobbyIcon(d.hobbyId, false) : null}
+                  </View>
+                  <View style={{ gap: t.spacing.hairline }}>
+                    <Text variant="bodyStrong">{d.goal ?? defaultGoal(d.hobbyId, d.minutes, d.customHobby ?? undefined)}</Text>
+                    <Text variant="caption" color="muted">
+                      {d.lengthDays} days · {d.mode === 'together' ? 'together' : 'head to head'}
+                      {d.frequency === 'weekly' ? ' · once a week' : d.frequency === 'perWeek' ? ` · ${d.timesPerWeek} times a week` : ' · every day'}
+                    </Text>
+                  </View>
+                  <Pill label={accepting === d.id ? 'Accepting…' : 'Accept'} tone="maroon" onPress={() => (accepting ? undefined : acceptOpen(d))} style={{ alignSelf: 'flex-start' }} />
+                </Card>
+              ))}
             </FadeIn>
           ) : null}
 

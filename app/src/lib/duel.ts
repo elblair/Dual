@@ -116,7 +116,7 @@ export const hobbyLabel = (d: Duel) => d.customHobby ?? hobbyById(d.hobbyId).lab
 export const easierGoalFor = (d: Duel) => easierGoalText(d.goal, d.minutes, easierMinutes(d.minutes)) ?? defaultGoal(d.hobbyId, easierMinutes(d.minutes));
 
 /** For a code invite nobody has accepted yet: "Invite sent · code K3X9". */
-export const pendingInviteLabel = (d: Duel) => `Invite sent${d.inviteCode ? ` · code ${d.inviteCode}` : ''}`;
+export const pendingInviteLabel = (d: Duel) => (d.findPartner ? 'Posted on Explore · waiting for a partner' : `Invite sent${d.inviteCode ? ` · code ${d.inviteCode}` : ''}`);
 
 /** "You lead by 1", "Tied", or "Eleanor leads by 2". */
 export function leadLabel(d: Duel): string {

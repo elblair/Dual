@@ -367,6 +367,7 @@ def build_view(db: Session, duel: Duel, viewer: User | None) -> DuelOut:
         creator=person_for(creator, viewer_id),
         viewer_is_creator=is_creator,
         invite_code=duel.invite_code if duel.status == "pending" else None,
+        find_partner=bool(duel.find_partner),
         started_at=None if duel.status == "pending" else _iso(duel.started_at),
         today=duel.today,
         my_days=my_days,
@@ -520,6 +521,7 @@ def create_duel(
     settings: DuelSettings | None = None,
     custom_hobby: str | None = None,
     length_days: int = DEFAULT_LENGTH_DAYS,
+    find_partner: bool = False,
 ) -> Duel:
     """Start a duel. It stays pending until the other person accepts: a person picked from search sees it under
     "Pending invites", anyone else enters the invite code. Creating the same pending challenge again returns the existing one."""
@@ -534,6 +536,8 @@ def create_duel(
         raise DomainError(f"Choose a length between {MIN_LENGTH_DAYS} and {MAX_LENGTH_DAYS} days.")
     goal = clean_goal(goal)
     settings = clean_settings(settings or DuelSettings())
+    if find_partner and friend_id:
+        raise DomainError("Search for a partner is for when you haven't picked someone.")
     friend = None
     if friend_id:
         friend = db.get(User, friend_id)
@@ -555,7 +559,7 @@ def create_duel(
                _same(Duel.custom_hobby, custom_hobby),
                Duel.frequency == settings.frequency, _same(Duel.times_per_week, settings.times_per_week),
                Duel.verification == settings.verification, Duel.mode == settings.mode,
-               _same(Duel.unit, settings.unit), _same(Duel.target, settings.target))
+               _same(Duel.unit, settings.unit), _same(Duel.target, settings.target), Duel.find_partner == find_partner)
         .order_by(Duel.id.desc())
     )
     if existing is not None:
@@ -577,6 +581,7 @@ def create_duel(
         status="pending",
         creator_id=user.id,
         opponent_id=friend.id if friend else None,
+        find_partner=find_partner,
         invite_code=make_code(db),
         started_at=now,
         today=0,

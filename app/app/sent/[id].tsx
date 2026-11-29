@@ -73,7 +73,7 @@ export default function SentScreen() {
         {friend ? (
           <Avatar name={friend.name} tone="opponent" size="xxl" look={friend.avatar} />
         ) : (
-          <Avatar name="Your friend has not joined yet" icon={Hourglass} tone="neutral" size="xxl" />
+          <Avatar name={duel.findPartner ? 'Nobody has accepted yet' : 'Your friend has not joined yet'} icon={Hourglass} tone="neutral" size="xxl" />
         )}
       </View>
       {!friend ? (
@@ -83,15 +83,17 @@ export default function SentScreen() {
       ) : null}
 
       <Text variant="eyebrow" color="orangeDark">
-        CHALLENGE SENT
+        {duel.findPartner ? 'POSTED ON EXPLORE' : 'CHALLENGE SENT'}
       </Text>
       <Text variant="title" align="center">
-        Your dual is on its way
+        {duel.findPartner ? 'Now we find you a partner' : 'Your dual is on its way'}
       </Text>
       <Text variant="subtitle" color="muted" align="center">
         {friend
           ? `${friend.name} will see your invite under Pending invites on Today and can accept it there.`
-          : 'Send your friend the code below. They enter it with “Enter an invite code” on Today.'}
+          : duel.findPartner
+            ? 'Your dual is under “Looking for a partner” on Explore. The first person to accept it is your opponent, and it starts right away. You can still share the code with a friend.'
+            : 'Send your friend the code below. They enter it with “Enter an invite code” on Today.'}
       </Text>
 
       {!friend && duel.inviteCode ? (

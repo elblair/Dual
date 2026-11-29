@@ -35,7 +35,7 @@ def test_explore_needs_a_token(client):
 
 
 def test_a_new_account_sees_an_empty_explore(player):
-    assert explore(player) == {"people": [], "trending": [], "feed": []}
+    assert explore(player) == {"people": [], "trending": [], "feed": [], "openDuels": []}
 
 
 # ---------------------------------------------------------------- people you may know
@@ -143,3 +143,43 @@ def test_custom_hobbies_do_not_trend_but_show_their_name_in_the_feed(make_player
     data = explore(me)
     assert data["trending"] == []
     assert data["feed"][0]["customHobby"] == "Chess"
+
+
+# ---------------------------------------------------------------- search for a partner
+
+
+def post_for_partner(player, hobby="guitar"):
+    r = player.post("/duels", {"hobbyId": hobby, "minutes": 20, "friendId": None, "findPartner": True})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_a_duel_posted_for_a_partner_shows_on_everyone_elses_explore(make_player):
+    me, kim = make_player("Me"), make_player("Kim")
+    d = post_for_partner(kim)
+    assert d["findPartner"] and d["status"] == "pending"
+    [open_duel] = explore(me)["openDuels"]
+    assert open_duel["id"] == d["id"] and open_duel["creator"]["name"] == "Kim" and open_duel["hobbyId"] == "guitar"
+    assert explore(kim)["openDuels"] == []  # not my own
+
+
+def test_anyone_can_accept_and_then_it_is_gone(make_player):
+    me, kim, lou = make_player("Me"), make_player("Kim"), make_player("Lou")
+    d = post_for_partner(kim)
+    accepted = me.accept(d["id"])
+    assert accepted["status"] == "active" and accepted["opponent"]["name"] == "Kim"  # from my side, the other player
+    assert explore(lou)["openDuels"] == []
+    assert lou.post(f"/duels/{d['id']}/accept").status_code == 400
+
+
+def test_a_partner_post_is_not_for_a_named_friend(duo):
+    ari, sam = duo
+    r = ari.post("/duels", {"hobbyId": "guitar", "minutes": 20, "friendId": sam.id, "findPartner": True})
+    assert r.status_code == 400
+
+
+def test_a_cancelled_post_disappears(make_player):
+    me, kim = make_player("Me"), make_player("Kim")
+    d = post_for_partner(kim)
+    assert kim.client.delete(f"/duels/{d['id']}", headers=kim.headers).status_code == 204
+    assert explore(me)["openDuels"] == []
