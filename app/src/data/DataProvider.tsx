@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { dataSource } from './dataSource';
 import type { DataSource } from './source';
-import type { Duel, Explore, Groups, Me, Photo, Stats } from './types';
+import type { Duel, Explore, Groups, Me, Photo, Shop, Stats } from './types';
 
 const VersionContext = createContext(0);
 
@@ -88,6 +88,10 @@ export function useStats(): Query<Stats> {
 
 export function useGroups(): Query<Groups> {
   return useQuery(useCallback(() => dataSource.getGroups(), []));
+}
+
+export function useShop(): Query<Shop> {
+  return useQuery(useCallback(() => dataSource.getShop(), []));
 }
 
 export function useExplore(): Query<Explore> {

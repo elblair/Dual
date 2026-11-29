@@ -1,42 +1,13 @@
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Ban, ChevronDown, ChevronUp } from 'lucide-react-native';
-import { AvatarDoll, BackButton, Button, ErrorView, LoadingView, Pill, Screen, Text } from '@/components';
+import { Ban, ChevronDown, ChevronUp, Coins, ShoppingBag } from 'lucide-react-native';
+import { AvatarDoll, BackButton, Button, ErrorView, LoadingView, PartThumb, Pill, Screen, Text, thumbColors } from '@/components';
 import { COLOR_FOR, decodeLook, encodeLook, innerGroupOf, PALETTE_OF, secondGroupOf, REQUIRED, SECTIONS, STARTER_LOOK, wear, type ColorGroup, type Look, type Slot } from '@/avatar/look';
-import { PARTS, SLOT_PARTS, type Box } from '@/avatar/parts';
+import { PARTS, SLOT_PARTS } from '@/avatar/parts';
 import { buzz } from '@/lib/haptics';
-import { useData, useMe, type Me } from '@/data';
+import { useData, useMe, useShop, type Me, type Shop } from '@/data';
 import { useTheme } from '@/theme';
-
-/** The color of a part's second area (a hat band), if it has one. */
-function secondColor(look: Look, id: string): string | undefined {
-  const group = secondGroupOf(PARTS[id]?.secondGroup);
-  return group ? look.colors[group] : undefined;
-}
-
-/** One part on its own, scaled to fit a square tile, tinted like it would be on the avatar. */
-function PartThumb({ id, color, inner, second, size }: { id: string; color?: string; inner?: string; second?: string; size: number }) {
-  const part = PARTS[id];
-  const boxes = [part.line, ...(part.fill ? [part.fill] : []), ...(part.base ? [part.base] : []), ...(part.inner ? [part.inner] : []), ...(part.second ? [part.second] : [])];
-  const x0 = Math.min(...boxes.map((b) => b.x));
-  const y0 = Math.min(...boxes.map((b) => b.y));
-  const w = Math.max(...boxes.map((b) => b.x + b.w)) - x0;
-  const h = Math.max(...boxes.map((b) => b.y + b.h)) - y0;
-  const k = size / Math.max(w, h);
-  const ox = (size - w * k) / 2;
-  const oy = (size - h * k) / 2;
-  const place = (b: Box) => ({ position: 'absolute' as const, left: ox + (b.x - x0) * k, top: oy + (b.y - y0) * k, width: b.w * k, height: b.h * k });
-  return (
-    <View style={{ width: size, height: size }} pointerEvents="none">
-      {part.base && part.baseSrc ? <Image source={part.baseSrc} resizeMode="stretch" style={place(part.base)} /> : null}
-      {part.fill && part.fillSrc && color ? <Image source={part.fillSrc} resizeMode="stretch" style={[place(part.fill), { tintColor: `#${color}` }]} /> : null}
-      {part.inner && part.innerSrc && inner ? <Image source={part.innerSrc} resizeMode="stretch" style={[place(part.inner), { tintColor: `#${inner}` }]} /> : null}
-      {part.second && part.secondSrc && second ? <Image source={part.secondSrc} resizeMode="stretch" style={[place(part.second), { tintColor: `#${second}` }]} /> : null}
-      <Image source={part.lineSrc} resizeMode="stretch" style={place(part.line)} />
-    </View>
-  );
-}
 
 /** A color picker that stays folded to one row (its name and current color) until tapped, like a dropdown. */
 function ColorDropdown({ label, value, palette, open, onToggle, onPick }: { label: string; value?: string; palette: readonly string[]; open: boolean; onToggle: () => void; onPick: (hex: string) => void }) {
@@ -104,7 +75,7 @@ function colorsFor(category: Category, look: Look): ColorGroup[] {
   return [...new Set(groups)];
 }
 
-function AvatarEditor({ me, setup }: { me: Me; setup: boolean }) {
+function AvatarEditor({ me, shop, setup }: { me: Me; shop: Shop; setup: boolean }) {
   const t = useTheme();
   const router = useRouter();
   const data = useData();
@@ -172,7 +143,11 @@ function AvatarEditor({ me, setup }: { me: Me; setup: boolean }) {
   });
 
   const slot = category.slot;
-  const slotColor = slot && COLOR_FOR[slot] ? look.colors[COLOR_FOR[slot] as ColorGroup] : undefined;
+  // the closet: free pieces, pieces I bought, and whatever I am wearing; the rest is in the Shop
+  const forSale = new Set(shop.items.map((i) => i.id));
+  const owned = new Set(shop.items.filter((i) => i.owned).map((i) => i.id));
+  const closet = slot ? SLOT_PARTS[slot].filter((id) => !forSale.has(id) || owned.has(id) || look.parts[slot] === id) : [];
+  const moreInShop = slot ? SLOT_PARTS[slot].some((id) => forSale.has(id) && !owned.has(id)) : false;
 
   return (
     <Screen scroll gap="loose">
@@ -186,7 +161,10 @@ function AvatarEditor({ me, setup }: { me: Me; setup: boolean }) {
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}>
           <BackButton />
-          <Text variant="headerTitle">Your avatar</Text>
+          <Text variant="headerTitle" style={{ flex: 1 }}>
+            Your avatar
+          </Text>
+          <Pill label={`${shop.coins}`} icon={Coins} onPress={() => router.push('/shop')} />
         </View>
       )}
 
@@ -246,14 +224,22 @@ function AvatarEditor({ me, setup }: { me: Me; setup: boolean }) {
               <Ban size={t.sizes.icon.lg} color={t.colors.mutedSoft} strokeWidth={2} />
             </Pressable>
           ) : null}
-          {SLOT_PARTS[slot].map((id, n) => {
+          {closet.map((id, n) => {
             const selected = look.parts[slot] === id;
             return (
               <Pressable key={id} accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={`${category.label} ${n + 1}`} onPress={() => pick(slot, id)} style={optionStyle(selected)}>
-                <PartThumb id={id} color={slotColor} inner={look.colors[innerGroupOf(PARTS[id]?.innerGroup)]} second={secondColor(look, id)} size={tile - t.spacing.lg} />
+                <PartThumb id={id} {...thumbColors(look, id)} size={tile - t.spacing.lg} />
               </Pressable>
             );
           })}
+          {moreInShop ? (
+            <Pressable accessibilityRole="link" accessibilityLabel="More in the Shop" onPress={() => router.push('/shop')} style={[optionStyle(false), { gap: t.spacing.xs }]}>
+              <ShoppingBag size={t.sizes.icon.lg} color={t.colors.maroon} strokeWidth={2} />
+              <Text variant="microStrong" color="maroon">
+                Shop
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
@@ -287,7 +273,14 @@ function AvatarEditor({ me, setup }: { me: Me; setup: boolean }) {
  * body on Profile. Also the last step of making an account (?setup=1). NOT in Figma: built from the same tokens.
  */
 export default function AvatarScreen() {
-  const { data: me, error, loading, refetch } = useMe();
+  const { data: me, error: meError, loading: meLoading, refetch: refetchMe } = useMe();
+  const { data: shop, error: shopError, loading: shopLoading, refetch: refetchShop } = useShop();
+  const loading = meLoading || shopLoading;
+  const error = meError ?? shopError;
+  const refetch = () => {
+    refetchMe();
+    refetchShop();
+  };
   // ?setup=1: the last step of making an account (after Verify), with Skip; otherwise the editor from Profile
   const { setup } = useLocalSearchParams<{ setup?: string }>();
   if (loading) {
@@ -297,13 +290,13 @@ export default function AvatarScreen() {
       </Screen>
     );
   }
-  if (!me && !error) return <Redirect href="/welcome" />;
-  if (!me) {
+  if (!me && !meError) return <Redirect href="/welcome" />;
+  if (!me || !shop) {
     return (
       <Screen>
         <ErrorView message={error?.message ?? 'Something went wrong.'} onRetry={refetch} />
       </Screen>
     );
   }
-  return <AvatarEditor me={me} setup={setup === '1'} />;
+  return <AvatarEditor me={me} shop={shop} setup={setup === '1'} />;
 }

@@ -97,3 +97,42 @@ TROPHIES: tuple[TrophyRule, ...] = (
     TrophyRule("good-sport", "Good Sport", "Good Sport", "Confirm {goal} of your friends' check-ins", 20),
 )
 TROPHY_BY_ID = {t.id: t for t in TROPHIES}
+
+
+# ---- coins and the avatar shop. Coins are computed on read like XP: earned from real activity minus what was spent
+# (the purchases table). Only purchases are stored.
+COINS_PER_CHECKIN = 10  # each of my own duel check-ins
+COINS_PER_FINISHED_DUEL = 25  # each duel that ended (win, loss or tie)
+COINS_PER_DUEL_WON = 50  # on top, for a win
+COINS_PER_TROPHY = 100  # each trophy earned
+COINS_PER_HABIT_CHECKIN = 5  # each check-in on a community habit (Explore)
+
+
+@dataclass(frozen=True)
+class ShopItem:
+    # An avatar piece id from the app (app/src/avatar/parts.ts: "hat3", "top14", ...)
+    id: str
+    price: int
+    # The tier (rank) that unlocks buying it: a TIERS name
+    tier: str
+
+
+# What is for sale. Anything NOT listed is free for everyone: every skin tone, hairstyle, bangs, facial hair, the face
+# pieces, glasses, freckles, the headscarf (hat7), and the starter clothes (tops 1, 3, 6, 9; bottoms 1, 2, 11, 12; shoes
+# 1-4). Who you are is never sold or locked; outfits and extras are, and open up as you rank up. Colors are all free.
+def _items(tier: str, price: int, *ids: str) -> list[ShopItem]:
+    return [ShopItem(i, price, tier) for i in ids]
+
+
+SHOP: tuple[ShopItem, ...] = tuple(
+    _items("Bronze", 60, "top4", "top5", "top11", "top12", "top15", "top16")
+    + _items("Bronze", 80, "top2", "top10", "bottom4", "bottom5", "bottom6", "bottom8", "bottom13", "shoes5", "shoes6")
+    + _items("Bronze", 50, "earrings1", "earrings2", "earrings3", "earrings4", "earrings5")
+    + _items("Silver", 150, "outer1", "outer2", "outer5", "top7", "top8", "bottom3", "bottom7", "bottom9", "bottom10", "bottom14", "bottom15")
+    + _items("Silver", 120, "hat1", "hat2", "hat4", "hat6", "piercings1", "piercings2", "piercings3", "piercings4")
+    + _items("Gold", 250, "dress1", "dress2", "dress4", "dress6", "top13", "top14", "bottom16")
+    + _items("Gold", 200, "held1", "held2", "scarf1")
+    + _items("Platinum", 400, "outer3", "outer4", "hat3", "hat5", "held3", "held4")
+    + _items("Diamond", 600, "dress3", "dress5")
+)
+SHOP_BY_ID = {i.id: i for i in SHOP}

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
-import { Pencil, Settings, Shirt } from 'lucide-react-native';
+import { Pencil, Settings, Shirt, ShoppingBag } from 'lucide-react-native';
 import { Avatar, AvatarDoll, Card, Chip, ErrorBanner, ErrorView, HeaderButton, LoadingView, Pill, RankCard, Screen, Text, TrophyBadge } from '@/components';
 import { useData, useDuels, useMe, useStats } from '@/data';
 import { HOBBIES } from '@/data/catalog';
@@ -76,7 +76,10 @@ export default function YouScreen() {
       {look ? (
         <Card variant="surface" style={{ alignItems: 'center', gap: t.spacing.md, paddingVertical: t.spacing.xl }}>
           <AvatarDoll look={look} width={t.sizes.avatarPreview} />
-          <Pill label="Edit avatar" icon={Shirt} onPress={() => router.push('/avatar')} />
+          <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
+            <Pill label="Edit avatar" icon={Shirt} onPress={() => router.push('/avatar')} />
+            <Pill label="Shop" icon={ShoppingBag} onPress={() => router.push('/shop')} />
+          </View>
         </Card>
       ) : null}
 

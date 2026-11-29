@@ -132,3 +132,17 @@ class RestDay(Base):
     duel_id: Mapped[int] = mapped_column(ForeignKey("duels.id"), index=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     day_index: Mapped[int] = mapped_column(Integer)
+
+
+class Purchase(Base):
+    """An avatar piece someone bought in the shop (progression.SHOP), with what it cost then. Coins are not stored: they are
+    computed from real activity minus the sum of these prices (shop.coins_for)."""
+
+    __tablename__ = "purchases"
+    __table_args__ = (UniqueConstraint("user_id", "item_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    item_id: Mapped[str] = mapped_column(String(32))
+    price: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
