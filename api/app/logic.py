@@ -2,6 +2,7 @@
 
 import base64
 import binascii
+import math
 import re
 import secrets
 import threading
@@ -46,6 +47,7 @@ GOAL_MAX = 60  # characters, after trimming
 TIMES_PER_WEEK_RANGE = (2, 6)  # "N times a week"; once a week is frequency "weekly" and every day is "daily"
 UNIT_MAX = 24  # characters, after trimming ("miles", "pages")
 TARGET_MAX = 100_000
+AMOUNT_MAX = 10_000  # one log in a number duel ("5.5 miles")
 ACTIVITY_LIMIT = 6  # check-ins shown in "Recent check-ins"
 PHOTO_MAX_BYTES = 2_000_000  # after decoding; the app sends about 100-300 KB
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O/1/I/L
@@ -277,7 +279,13 @@ def build_view(db: Session, duel: Duel, viewer: User | None) -> DuelOut:
     their_pending = None
     if pending:
         latest = max(pending, key=lambda c: c.day_index)
-        their_pending = PendingOut(minutes=latest.minutes, note=latest.note, day_index=latest.day_index, photo=latest.has_photo)
+        their_pending = PendingOut(
+            minutes=latest.minutes, note=latest.note, amount=latest.amount, day_index=latest.day_index, photo=latest.has_photo
+        )
+    my_total = their_total = None
+    if duel.unit is not None:
+        my_total = _total(c for c in duel.checkins if is_player and c.user_id == viewer_id)
+        their_total = _total(c for c in duel.checkins if c.user_id == their_id and c.confirmed)
     my_rest = sorted(r.day_index for r in duel.rest_days if is_player and r.user_id == viewer_id)
     newest_first = sorted(duel.checkins, key=lambda c: (c.created_at, c.id or 0), reverse=True)[:ACTIVITY_LIMIT] if is_player else []
     activity = [
@@ -289,6 +297,7 @@ def build_view(db: Session, duel: Duel, viewer: User | None) -> DuelOut:
             confirmed=c.confirmed,
             day_index=c.day_index,
             photo=c.has_photo,
+            amount=c.amount,
         )
         for c in newest_first
     ]
@@ -323,6 +332,8 @@ def build_view(db: Session, duel: Duel, viewer: User | None) -> DuelOut:
         mode=duel.mode,
         unit=duel.unit,
         target=duel.target,
+        my_total=my_total,
+        their_total=their_total,
         custom_hobby=duel.custom_hobby,
         status=duel.status,
         opponent=person_for(other, viewer_id) if other else None,
@@ -364,8 +375,13 @@ def finish(duel: Duel, forfeited_by: str | None = None) -> None:
     elif forfeited_by == "opponent":
         duel.winner = "creator"
     else:
-        a = sum(1 for c in duel.checkins if c.user_id == duel.creator_id)
-        b = sum(1 for c in duel.checkins if c.user_id == duel.opponent_id)
+        # A yes/no duel counts check-ins; a number duel compares totals (the higher total wins).
+        if duel.unit is None:
+            a = sum(1 for c in duel.checkins if c.user_id == duel.creator_id)
+            b = sum(1 for c in duel.checkins if c.user_id == duel.opponent_id)
+        else:
+            a = _total(c for c in duel.checkins if c.user_id == duel.creator_id)
+            b = _total(c for c in duel.checkins if c.user_id == duel.opponent_id)
         duel.winner = "creator" if a > b else "opponent" if a < b else "tie"
 
 
@@ -596,11 +612,37 @@ def accept_duel(db: Session, duel: Duel, user: User) -> Duel:
     return duel
 
 
-def _check_in_allowed(duel: Duel, user: User) -> None:
+def _total(checkins) -> float:
+    """The sum of the amounts logged (number duels), rounded to 2 decimals so 0.1 + 0.2 shows as 0.3."""
+    return round(sum(c.amount or 0 for c in checkins), 2)
+
+
+def clean_amount(duel: Duel, amount: float | None) -> float | None:
+    """The amount of a check-in: required in a number duel (more than 0, at most AMOUNT_MAX, 2 decimals), not allowed in
+    a yes/no duel."""
+    if duel.unit is None:
+        if amount is not None:
+            raise DomainError("This duel doesn’t track a number.", status=422)
+        return None
+    if amount is None:
+        raise DomainError(f"Add how many {duel.unit} to check in.", status=422)
+    if not math.isfinite(amount) or not 0 < amount <= AMOUNT_MAX:
+        raise DomainError(f"Pick a number between 0 and {AMOUNT_MAX:,}.", status=422)
+    amount = round(amount, 2)
+    if amount <= 0:
+        raise DomainError(f"Pick a number between 0 and {AMOUNT_MAX:,}.", status=422)
+    return amount
+
+
+def _active_today(duel: Duel) -> None:
     if duel.status != "active":
         raise DomainError("This duel is not active.")
     if duel.today > duel.length_days - 1:
         raise DomainError("This duel is over.")
+
+
+def _check_in_allowed(duel: Duel, user: User) -> None:
+    _active_today(duel)
     if any(c.user_id == user.id and c.day_index == duel.today for c in duel.checkins):
         raise DomainError("You already checked in today.")
     if any(r.user_id == user.id and r.day_index == duel.today for r in duel.rest_days):
@@ -636,12 +678,24 @@ def _add_checkin(duel: Duel, user: User, has_photo: bool = False) -> Checkin:
     return checkin
 
 
-def check_in(db: Session, duel: Duel, user: User) -> Duel:
-    """The one-tap check-in (mutual and honor duels). A photo duel needs check_in_photo."""
-    _check_in_allowed(duel, user)
+def check_in(db: Session, duel: Duel, user: User, amount: float | None = None) -> Duel:
+    """The one-tap check-in (mutual and honor duels). A photo duel needs check_in_photo. In a number duel it logs an
+    amount, and logging again the same day adds to that day's check-in (with mutual confirm the friend confirms the new
+    total)."""
     if duel.verification == "photo":
+        _active_today(duel)
         raise DomainError("This duel uses photo check-ins: add a photo to check in.")
-    _add_checkin(duel, user)
+    amount = clean_amount(duel, amount)
+    mine = next((c for c in duel.checkins if c.user_id == user.id and c.day_index == duel.today), None)
+    if amount is not None and mine is not None:
+        _active_today(duel)
+        if mine.amount is not None and mine.amount + amount > AMOUNT_MAX:
+            raise DomainError(f"That’s more than {AMOUNT_MAX:,} {duel.unit} in a day.", status=422)
+        mine.amount = round((mine.amount or 0) + amount, 2)
+        mine.confirmed = duel.verification == "honor"
+        return duel
+    _check_in_allowed(duel, user)
+    _add_checkin(duel, user).amount = amount
     return duel
 
 
@@ -664,13 +718,16 @@ def decode_photo(image: str) -> tuple[bytes, str]:
     raise DomainError("Only JPEG, PNG or WebP photos can be used.", status=422)
 
 
-def check_in_photo(db: Session, duel: Duel, user: User, image: str) -> Duel:
-    """Check in with a photo (photo duels). The friend looks at it and accepts or declines it."""
+def check_in_photo(db: Session, duel: Duel, user: User, image: str, amount: float | None = None) -> Duel:
+    """Check in with a photo (photo duels). The friend looks at it and accepts or declines it. In a number duel the photo
+    comes with the amount (one photo a day)."""
     _check_in_allowed(duel, user)
     if duel.verification != "photo":
         raise DomainError("This duel doesn’t use photo check-ins.")
+    amount = clean_amount(duel, amount)
     data, content_type = decode_photo(image)
     checkin = _add_checkin(duel, user, has_photo=True)
+    checkin.amount = amount
     checkin.photo = CheckinPhoto(content_type=content_type, data=data, created_at=utcnow())
     return duel
 

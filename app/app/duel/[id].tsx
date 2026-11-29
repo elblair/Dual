@@ -1,12 +1,12 @@
 import { Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Calendar, Check, Clock, Flame, Hourglass, Pause, Users } from 'lucide-react-native';
-import { Avatar, BackButton, Button, Card, CancelInvite, Dots, ErrorBanner, ErrorView, LoadingView, Screen, Text } from '@/components';
+import { Calendar, Check, Clock, Flame, Hourglass, Pause, Trophy, Users } from 'lucide-react-native';
+import { Avatar, BackButton, Button, Card, CancelInvite, Dots, ErrorBanner, ErrorView, LoadingView, Screen, Text, TotalBar } from '@/components';
 import { useData, useDuel, useMe } from '@/data';
 import { shortDate, whenLabel } from '@/lib/dates';
 import { resultHref } from '@/lib/routes';
 import { hobbyIcons } from '@/lib/hobbyIcons';
-import { friendName, goalText, hobbyLabel, howCheckInsWork, lastDayName, leadLabel, countsSlots, myDayStates, pendingInviteLabel, myScore, theirDayStates, theirScore, weekdayLetters } from '@/lib/duel';
+import { friendName, goalText, hobbyLabel, howCheckInsWork, lastDayName, leadLabel, loggedText, countsSlots, myDayStates, pendingInviteLabel, myScore, scoreText, scoringText, theirDayStates, theirScore, totalProgress, totalText, weekdayLetters } from '@/lib/duel';
 import { useRefresh } from '@/lib/useRefresh';
 import { useTheme } from '@/theme';
 
@@ -48,6 +48,8 @@ export default function DuelScreen() {
       value: howCheckInsWork(duel),
     },
   ];
+  const scoring = scoringText(duel);
+  if (scoring) info.splice(1, 0, { icon: Trophy, label: 'Scoring', value: `${scoring}. Log as often as you like: it adds up.` });
 
   return (
     <Screen scroll gap="loose" refresh={{ refreshing, onRefresh }}>
@@ -77,8 +79,9 @@ export default function DuelScreen() {
             <Avatar name={me.name} tone="you" size="lg" ring="orange" />
             <Text variant="smallStrong">You</Text>
           </View>
-          <Text variant="score">
-            {myScore(duel)} – {theirScore(duel)}
+          {/* Totals can be long ("120.5 – 98"): a smaller size so the score stays on one line between the avatars. */}
+          <Text variant={scoreText(duel).length > 5 ? 'display' : 'score'} numberOfLines={1} style={{ flexShrink: 1 }}>
+            {scoreText(duel)}
           </Text>
           <View style={{ alignItems: 'center', gap: t.spacing.s6 }}>
             {duel.opponent ? (
@@ -105,6 +108,12 @@ export default function DuelScreen() {
             </View>
           )}
         </View>
+        {duel.unit && duel.status !== 'pending' ? (
+          <View style={{ alignSelf: 'stretch', gap: t.spacing.md }}>
+            <TotalBar label="You" tone="you" value={totalText(duel, myScore(duel))} progress={totalProgress(duel, myScore(duel))} />
+            <TotalBar label={friendName(duel)} tone="opponent" value={totalText(duel, theirScore(duel))} progress={totalProgress(duel, theirScore(duel))} />
+          </View>
+        ) : null}
         {duel.status !== 'pending' ? (
           <View
             style={{
@@ -176,7 +185,7 @@ export default function DuelScreen() {
                   <Avatar name={mine ? me.name : friendName(duel)} tone={mine ? 'you' : 'opponent'} size="md" />
                   <View style={{ flex: 1, gap: t.spacing.hairline }}>
                     <Text variant="bodyStrong">
-                      {name} · {a.minutes} min
+                      {name} · {loggedText(duel, a)}
                     </Text>
                     <Text variant="caption" color="muted">
                       {whenLabel(a.createdAt)} · {status}

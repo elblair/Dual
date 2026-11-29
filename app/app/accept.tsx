@@ -4,7 +4,7 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Avatar, BackButton, Card, ErrorView, LoadingView, Screen, Text, VerificationAnswer } from '@/components';
 import { useDuelByCode, useMe } from '@/data';
 import { VERIFICATIONS } from '@/data/catalog';
-import { goalText, hobbyLabel } from '@/lib/duel';
+import { goalText, hobbyLabel, scoringText } from '@/lib/duel';
 import { useOnboarding } from '@/state/onboarding';
 import { useTheme } from '@/theme';
 
@@ -50,6 +50,8 @@ export default function AcceptScreen() {
     ['Length', `${duel.lengthDays} days, starts when you accept`],
     ['Check-ins', VERIFICATIONS[duel.verification].label],
   ];
+  const scoring = scoringText(duel);
+  if (scoring) rows.splice(2, 0, ['Scoring', scoring]);
 
   return (
     <Screen scroll background="surface" contentStyle={{ alignItems: 'center' }}>

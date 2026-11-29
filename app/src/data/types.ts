@@ -46,6 +46,8 @@ export type DuelMode = 'compete' | 'together';
 export interface PendingCheckin {
   minutes: number;
   note: string;
+  /** Number duels: the amount waiting to be confirmed (that day's total so far). Null in a yes/no duel. */
+  amount: number | null;
   dayIndex: number;
   /** A photo check-in: look at it with `usePhoto(duelId, dayIndex, 'them')`, then accept (confirm) or decline it. */
   photo: boolean;
@@ -83,9 +85,13 @@ export interface Duel {
   /** My photo check-in for today was declined by my friend (I can retake it). */
   declinedToday: boolean;
   mode: DuelMode;
-  /** What is counted ("miles") and the target per period. Both null for a plain yes/no check-in. */
+  /** What is counted ("miles") and an optional target total for the whole duel. unit null = a plain yes/no check-in. */
   unit: string | null;
   target: number | null;
+  /** Number duels: my total (all I logged) and my friend's (confirmed only, like theirDays). Null in a yes/no duel.
+   *  The higher total wins. */
+  myTotal: number | null;
+  theirTotal: number | null;
   status: DuelStatus;
   /** The other player from my point of view (for an invite I received: whoever sent it). Null for an open invite nobody accepted. */
   opponent: Person | null;
@@ -121,6 +127,8 @@ export interface Activity {
   dayIndex: number;
   /** The check-in came with a photo. */
   photo: boolean;
+  /** Number duels: how much was logged that day. */
+  amount: number | null;
 }
 
 export interface CreateDuelInput {

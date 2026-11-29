@@ -26,6 +26,7 @@ export { PasswordStrength } from './PasswordStrength';
 export { CodeInput } from './CodeInput';
 export type { CodeInputHandle } from './CodeInput';
 export { PlayerRow } from './PlayerRow';
+export { TotalBar } from './TotalBar';
 export { OptionCard } from './OptionCard';
 export { LoadingView, ErrorView, ErrorBanner } from './QueryState';
 export { ConnectionBadge } from './ConnectionBadge';

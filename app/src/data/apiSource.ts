@@ -158,8 +158,8 @@ export function createApiSource(baseUrl: string): DataSource {
       await mutate<null>('DELETE', `/duels/${encodeURIComponent(id)}`);
     },
 
-    checkIn: (id) => duelPost(id, 'checkin'),
-    checkInPhoto: (id, image) => duelPost(id, 'checkin/photo', { image }),
+    checkIn: (id, amount) => duelPost(id, 'checkin', amount != null ? { amount } : {}),
+    checkInPhoto: (id, image, amount) => duelPost(id, 'checkin/photo', amount != null ? { image, amount } : { image }),
     declineFriend: (id) => duelPost(id, 'decline'),
     getPhoto: (id, day, who) => request<Photo>('GET', `/duels/${encodeURIComponent(id)}/photo/${day}?who=${who}`),
     addCheckInDetails: (id, { minutes, note }) => duelPost(id, 'checkin/details', { minutes, note }),

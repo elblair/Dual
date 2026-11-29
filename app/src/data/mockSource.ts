@@ -1,4 +1,4 @@
-import { CITY_MAX, easierMinutes } from './catalog';
+import { AMOUNT_MAX, CITY_MAX, easierMinutes } from './catalog';
 import type { DataSource } from './source';
 import type { CreateDuelInput, Duel, Groups, Me, Person, Photo, ProfileInput, Stats, UserHit } from './types';
 
@@ -76,8 +76,10 @@ export function createMockSource(): DataSource {
       verificationProposedBy: 'me',
       declinedToday: false,
       mode: input.mode ?? 'compete',
-      unit: input.unit ?? null,
+      unit: input.unit?.trim() || null,
       target: input.target ?? null,
+      myTotal: input.unit?.trim() ? 0 : null,
+      theirTotal: input.unit?.trim() ? 0 : null,
       status: 'pending',
       opponent: friend ? { id: friend.id, name: friend.name, tone: 'opponent', deleted: false } : null,
       creator: self(),
@@ -94,6 +96,27 @@ export function createMockSource(): DataSource {
       pausedUntil: null,
       result: null,
     };
+  }
+
+  /** The amount of a check-in (the API's clean_amount): required in a number duel, not allowed in a yes/no one. */
+  function cleanAmount(d: Duel, amount: number | undefined): number | null {
+    if (d.unit == null) {
+      if (amount != null) throw new Error('This duel doesn’t track a number.');
+      return null;
+    }
+    if (amount == null) throw new Error(`Add how many ${d.unit} to check in.`);
+    const rounded = Math.round(amount * 100) / 100;
+    if (!Number.isFinite(amount) || rounded <= 0 || amount > AMOUNT_MAX) throw new Error(`Pick a number between 0 and ${AMOUNT_MAX}.`);
+    return rounded;
+  }
+
+  /** Log an amount on today's check-in (number duels): my total and the activity feed. */
+  function logAmount(d: Duel, amount: number | null) {
+    if (amount == null) return;
+    d.myTotal = Math.round(((d.myTotal ?? 0) + amount) * 100) / 100;
+    const today = d.activity.find((a) => a.who === 'me' && a.dayIndex === d.today);
+    if (today) today.amount = Math.round(((today.amount ?? 0) + amount) * 100) / 100;
+    else d.activity.unshift({ who: 'me', minutes: d.minutes, note: '', createdAt: new Date().toISOString(), confirmed: d.verification === 'honor', dayIndex: d.today, photo: d.verification === 'photo', amount });
   }
 
   /** The checks every check-in shares (the API's _check_in_allowed), then today is logged. */
@@ -227,15 +250,21 @@ export function createMockSource(): DataSource {
         return d;
       }),
 
-    checkIn: (id) =>
+    checkIn: (id, amount) =>
       act(id, (d) => {
         if (d.verification === 'photo') throw new Error('This duel uses photo check-ins: add a photo to check in.');
-        return addCheckIn(d);
+        const n = cleanAmount(d, amount);
+        // A number duel can log again the same day: it adds to today's check-in.
+        if (n == null || !d.myDays.includes(d.today)) addCheckIn(d);
+        logAmount(d, n);
+        return d;
       }),
-    checkInPhoto: (id, image) =>
+    checkInPhoto: (id, image, amount) =>
       act(id, (d) => {
         if (d.verification !== 'photo') throw new Error('This duel doesn’t use photo check-ins.');
+        const n = cleanAmount(d, amount);
         addCheckIn(d);
+        logAmount(d, n);
         photos.set(`${d.id}:${d.today}`, { contentType: 'image/jpeg', data: image.replace(/^data:[^,]*,/, '') });
         return d;
       }),

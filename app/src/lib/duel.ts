@@ -3,11 +3,49 @@ import type { ColorName } from '@/theme';
 import type { Duel } from '@/data';
 import { defaultGoal, easierGoalText, easierMinutes, hobbyById, VERIFICATIONS } from '@/data/catalog';
 
-export const myScore = (d: Duel) => d.myDays.length;
-export const theirScore = (d: Duel) => d.theirDays.length;
+/** A number duel: each check-in logs an amount of `unit` and the higher total wins. */
+export const isNumberDuel = (d: Duel) => d.unit != null;
 
-/** "4 – 4" (en dash, as in the design). */
-export const scoreText = (d: Duel) => `${myScore(d)} – ${theirScore(d)}`;
+/** 3, 3.5, 1,250 (at most 2 decimals). */
+export const formatAmount = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+/** "3.5 miles". */
+export const amountText = (n: number, unit: string) => `${formatAmount(n)} ${unit}`;
+
+/** The score: check-ins in a yes/no duel, the total in a number duel. */
+export const myScore = (d: Duel) => (isNumberDuel(d) ? d.myTotal ?? 0 : d.myDays.length);
+export const theirScore = (d: Duel) => (isNumberDuel(d) ? d.theirTotal ?? 0 : d.theirDays.length);
+
+/** "4 – 4" (en dash, as in the design); totals in a number duel ("12.5 – 9"). */
+export const scoreText = (d: Duel) => `${formatAmount(myScore(d))} – ${formatAmount(theirScore(d))}`;
+
+/** A total for display: "64 / 100 miles" with a target, "64 miles" without. */
+export function totalText(d: Duel, total: number): string {
+  const unit = d.unit ?? '';
+  return d.target ? `${formatAmount(total)} / ${amountText(d.target, unit)}` : amountText(total, unit);
+}
+
+/** How full a player's bar is: the total against the target, or against the higher of the two totals without one. */
+export function totalProgress(d: Duel, total: number): number {
+  const scale = d.target ?? Math.max(myScore(d), theirScore(d));
+  return scale > 0 ? Math.min(1, total / scale) : 0;
+}
+
+/** A number duel without a photo can log again the same day (it adds up): after today's check-in, "Log more". */
+export const canLogMore = (d: Duel) =>
+  isNumberDuel(d) && d.verification !== 'photo' && isLive(d) && checkedInToday(d) && !restingToday(d);
+
+/** How a number duel is won, for Accept, Sent and the Duel screen: "Higher total of miles wins · target 100 miles". */
+export function scoringText(d: Duel): string | null {
+  if (!d.unit) return null;
+  return `Higher total of ${d.unit} wins${d.target ? ` · target ${amountText(d.target, d.unit)}` : ''}`;
+}
+
+/** What a check-in logged: "3.5 miles" in a number duel, "20 min" otherwise. */
+export const loggedText = (d: Duel, entry: { amount: number | null; minutes: number }) =>
+  d.unit && entry.amount != null ? amountText(entry.amount, d.unit) : `${entry.minutes} min`;
+
+/** The goal suggested for a number duel: "100 miles" with a target, "Most miles" without. */
+export const numberGoal = (unit: string, target: number | null) => (target ? amountText(target, unit) : `Most ${unit}`);
 
 export const isLive = (d: Duel) => d.status === 'active' && d.today < d.lengthDays;
 export const checkedInToday = (d: Duel) => d.myDays.includes(d.today);
@@ -46,7 +84,8 @@ export function theirDayStates(d: Duel): DayState[] {
 }
 
 /** The goal as the players wrote it, or the suggestion built from the hobby and minutes. */
-export const goalText = (d: Duel) => d.goal ?? defaultGoal(d.hobbyId, d.minutes, d.customHobby ?? undefined);
+export const goalText = (d: Duel) =>
+  d.goal ?? (d.unit ? numberGoal(d.unit, d.target) : defaultGoal(d.hobbyId, d.minutes, d.customHobby ?? undefined));
 
 /** The display name for the hobby: the custom name the user typed, or the catalog label. */
 export const hobbyLabel = (d: Duel) => d.customHobby ?? hobbyById(d.hobbyId).label;
@@ -59,8 +98,9 @@ export const pendingInviteLabel = (d: Duel) => `Invite sent${d.inviteCode ? ` ·
 
 /** "You lead by 1", "Tied", or "Eleanor leads by 2". */
 export function leadLabel(d: Duel): string {
-  const diff = myScore(d) - theirScore(d);
-  return diff === 0 ? 'Tied' : diff > 0 ? `You lead by ${diff}` : `${friendName(d)} leads by ${-diff}`;
+  const diff = Math.round((myScore(d) - theirScore(d)) * 100) / 100;
+  const by = (n: number) => (d.unit ? amountText(n, d.unit) : String(n));
+  return diff === 0 ? 'Tied' : diff > 0 ? `You lead by ${by(diff)}` : `${friendName(d)} leads by ${by(-diff)}`;
 }
 
 /** "2 days left" after today, or "Last day" (a 7-day duel on day 5 has 2 days left). */

@@ -3,6 +3,7 @@ import { Platform, Share } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useData } from '@/data';
+import { numberGoal } from '@/lib/duel';
 import { sentHref } from '@/lib/routes';
 import { useOnboarding, type PickedFriend } from '@/state/onboarding';
 
@@ -34,7 +35,11 @@ export function useChallenge() {
   /** The text a friend gets (the invite code is added when it is sent). */
   const lengthLabel = lengthDays === 7 ? 'this week' : `for ${lengthDays} days`;
   const hobbyName = hobby.id === 'custom' ? (customHobby ?? 'my hobby') : hobby.phrase;
-  const message = `I’m ${hobby.id === 'custom' ? 'doing ' : ''}${hobbyName} ${minutes} min a day ${lengthLabel}. Dual me so I don’t quit? ${hobby.emoji}`;
+  const countWhat = unit?.trim();
+  // A number duel is a count ("Most push-ups for 2 days"); otherwise the daily minutes.
+  const message = countWhat
+    ? `${numberGoal(countWhat, target)} ${lengthLabel}: think you can beat me? Dual me! ${hobby.emoji}`
+    : `I’m ${hobby.id === 'custom' ? 'doing ' : ''}${hobbyName} ${minutes} min a day ${lengthLabel}. Dual me so I don’t quit? ${hobby.emoji}`;
 
   async function send(friend: PickedFriend | null) {
     if (sending) return;

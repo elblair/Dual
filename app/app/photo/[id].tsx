@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Image, Platform, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Camera, ImageIcon, Send } from 'lucide-react-native';
-import { BackButton, Button, Card, ErrorView, LoadingView, Screen, Text } from '@/components';
+import { BackButton, Button, Card, ErrorView, LoadingView, Screen, Text, TextField } from '@/components';
 import { useData, useDuel } from '@/data';
-import { friendName, goalText, hobbyLabel } from '@/lib/duel';
+import { amountText, friendName, goalText, hobbyLabel } from '@/lib/duel';
+import { parseAmount } from '@/lib/amount';
 import { pickPhoto, type PickedPhoto } from '@/lib/photo';
 import { doneHref } from '@/lib/routes';
 import { useTheme } from '@/theme';
@@ -17,6 +18,7 @@ export default function PhotoCheckInScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: duel, error: loadError, loading, refetch } = useDuel(id);
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
+  const [rawAmount, setRawAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -46,11 +48,11 @@ export default function PhotoCheckInScreen() {
   }
 
   async function send() {
-    if (!photo || !duel) return;
+    if (!photo || !duel || (duel.unit && amount == null)) return;
     setBusy(true);
     setError('');
     try {
-      await data.checkInPhoto(duel.id, photo.base64);
+      await data.checkInPhoto(duel.id, photo.base64, amount ?? undefined);
       router.replace(doneHref(duel.id));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not send it. Try again.');
@@ -59,6 +61,9 @@ export default function PhotoCheckInScreen() {
   }
 
   const name = friendName(duel);
+  // A number duel sends how much with the photo (one photo a day).
+  const amount = duel.unit ? parseAmount(rawAmount) : null;
+  const ready = !!photo && (!duel.unit || amount != null);
 
   return (
     <Screen scroll gap="loose">
@@ -114,6 +119,17 @@ export default function PhotoCheckInScreen() {
         />
       </View>
 
+      {duel.unit ? (
+        <TextField
+          label={`How many ${duel.unit}?`}
+          value={rawAmount}
+          onChangeText={(v) => setRawAmount(v.replace(/[^0-9.,]/g, ''))}
+          placeholder="0"
+          keyboardType="decimal-pad"
+          maxLength={8}
+        />
+      ) : null}
+
       <View style={{ flex: 1 }} />
 
       {error ? (
@@ -121,7 +137,14 @@ export default function PhotoCheckInScreen() {
           {error}
         </Text>
       ) : null}
-      <Button label="Send photo" variant="orange" icon={Send} loading={busy} disabled={!photo || busy} onPress={send} />
+      <Button
+        label={duel.unit && amount != null ? `Send photo · ${amountText(amount, duel.unit)}` : 'Send photo'}
+        variant="orange"
+        icon={Send}
+        loading={busy}
+        disabled={!ready || busy}
+        onPress={send}
+      />
     </Screen>
   );
 }

@@ -5,10 +5,10 @@ import { Camera, ChartColumn, Check, ChevronRight, Clock, Plus, Users } from 'lu
 import { Avatar, Button, Card, Chip, ConnectionBadge, ErrorBanner, ErrorView, LoadingView, Pill, PlayerRow, Screen, StreakCard, Text } from '@/components';
 import { useData, useDuels, useGroups, useMe, useStats, type Duel } from '@/data';
 import { hobbyIcons } from '@/lib/hobbyIcons';
-import { daysLeftLabel, friendName, goalText, hobbyLabel, myDayStates, needsCheckIn, pendingInviteLabel, scoreColor, scoreText, theirDayStates, verificationChip } from '@/lib/duel';
+import { canLogMore, daysLeftLabel, friendName, goalText, hobbyLabel, isNumberDuel, loggedText, myDayStates, needsCheckIn, pendingInviteLabel, scoreColor, scoreText, theirDayStates, verificationChip } from '@/lib/duel';
 import { todayLabel } from '@/lib/dates';
 import { recapNumbers, signed, thisWeek } from '@/lib/week';
-import { doneHref, duelHref, photoHref, resultHref, sentHref } from '@/lib/routes';
+import { doneHref, duelHref, logHref, photoHref, resultHref, sentHref } from '@/lib/routes';
 import { VERIFICATIONS } from '@/data/catalog';
 import { useRefresh } from '@/lib/useRefresh';
 import { useTheme } from '@/theme';
@@ -81,6 +81,11 @@ export default function TodayScreen() {
       router.push(photoHref(d.id));
       return;
     }
+    // A number duel asks how much first.
+    if (isNumberDuel(d)) {
+      router.push(logHref(d.id));
+      return;
+    }
     run(async () => {
       await data.checkIn(d.id);
       router.push(doneHref(d.id));
@@ -147,7 +152,12 @@ export default function TodayScreen() {
             ) : null}
           </View>
         </View>
-        <Button label={d.verification === 'photo' ? 'Add a photo' : 'I did it'} variant="orange" icon={d.verification === 'photo' ? Camera : Check} onPress={() => checkIn(d)} />
+        <Button
+          label={d.verification === 'photo' ? 'Add a photo' : d.unit ? `Log ${d.unit}` : 'I did it'}
+          variant="orange"
+          icon={d.verification === 'photo' ? Camera : d.unit ? Plus : Check}
+          onPress={() => checkIn(d)}
+        />
       </Card>
     );
   };
@@ -163,7 +173,11 @@ export default function TodayScreen() {
         <Avatar name={friendName(d)} tone="opponent" size="md" />
         <View style={{ flex: 1, gap: t.spacing.hairline }}>
           <Text variant="bodyStrong">
-            {d.theirPending?.photo ? `${friendName(d)} sent a photo` : `Confirm ${friendName(d)}’s ${d.theirPending?.minutes} min`}
+            {d.theirPending?.photo
+              ? `${friendName(d)} sent a photo`
+              : d.theirPending
+              ? `Confirm ${friendName(d)}’s ${loggedText(d, d.theirPending)}`
+              : ''}
           </Text>
           {d.theirPending?.note ? (
             <Text variant="caption" color="muted">
@@ -182,8 +196,8 @@ export default function TodayScreen() {
   );
 
   const dualCard = (d: Duel) => (
-    <Pressable key={d.id} accessibilityRole="button" onPress={() => router.push(duelHref(d.id))}>
-      <Card variant="outline" style={{ padding: t.spacing.xxl, gap: t.spacing.md }}>
+    <Card key={d.id} variant="outline" style={{ padding: t.spacing.xxl, gap: t.spacing.md }}>
+      <Pressable accessibilityRole="button" onPress={() => router.push(duelHref(d.id))} style={{ gap: t.spacing.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text variant="cardTitle">{hobbyLabel(d)}</Text>
           {d.status === 'paused' ? (
@@ -204,8 +218,12 @@ export default function TodayScreen() {
             <Chip icon={Clock} label={daysLeftLabel(d)} />
           </View>
         ) : null}
-      </Card>
-    </Pressable>
+      </Pressable>
+      {/* A number duel adds up during the day: log more after today's check-in (outside the card's own button). */}
+      {canLogMore(d) && d.unit ? (
+        <Button label={`Log more ${d.unit}`} variant="soft" icon={Plus} onPress={() => router.push(logHref(d.id))} />
+      ) : null}
+    </Card>
   );
 
   const sentCard = (d: Duel) => (

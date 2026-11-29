@@ -46,6 +46,8 @@ class PersonOut(CamelModel):
 class PendingOut(CamelModel):
     minutes: int
     note: str
+    # Number duels: the amount waiting to be confirmed (that day's total so far).
+    amount: float | None = None
     day_index: int
     # A photo check-in: the friend looks at it (GET /duels/{id}/photo/{day}?who=them) before accepting or declining.
     photo: bool = False
@@ -67,6 +69,7 @@ class ActivityOut(CamelModel):
     confirmed: bool
     day_index: int
     photo: bool = False
+    amount: float | None = None
 
 
 class DuelOut(CamelModel):
@@ -87,9 +90,12 @@ class DuelOut(CamelModel):
     # My photo check-in for today was declined by the friend (I can retake it).
     declined_today: bool
     mode: DuelMode
-    # What is counted ("miles") and the target per period; both None for a plain yes/no check-in.
+    # What is counted ("miles") and an optional target total for the whole duel; unit None for a plain yes/no check-in.
     unit: str | None
     target: int | None
+    # Number duels: my total (all I logged) and the friend's (confirmed only, like their_days). None in a yes/no duel.
+    my_total: float | None = None
+    their_total: float | None = None
     # Custom hobby name when hobby_id is 'custom'. None for catalog hobbies.
     custom_hobby: str | None
     status: Literal["pending", "active", "paused", "finished"]
@@ -167,6 +173,14 @@ class PhotoCheckinIn(CamelModel):
     """A photo check-in: the image as base64 (JPEG, PNG or WebP; the app shrinks it to about 1000 px first)."""
 
     image: str = Field(min_length=1, max_length=4_000_000)
+    # Number duels: how much (required there, not allowed in a yes/no duel).
+    amount: float | None = None
+
+
+class CheckinIn(CamelModel):
+    """A check-in. Number duels send how much (required there); a yes/no duel sends nothing."""
+
+    amount: float | None = None
 
 
 class PhotoOut(CamelModel):
