@@ -35,16 +35,39 @@ def test_perfect_week_needs_every_dot(duo, db):
     assert trophies(ari)["perfect-week"]["earned"]
 
 
-def test_streaks_count_calendar_days_in_a_row(duo, db):
+def test_streaks_count_duel_days_in_a_row(duo, db):
     ari, sam = duo
     d = finished_duel(db, ari, sam)
+    d.length_days = 14
+    db.commit()
     start = utcnow() - timedelta(days=40)
-    for i in range(8):  # 8 calendar days in a row
+    for i in range(8):  # 8 duel days in a row
         db.add(Checkin(duel_id=d.id, user_id=ari.id, day_index=i, confirmed=True, minutes=20, note="", created_at=start + timedelta(days=i)))
     db.commit()
     t = trophies(ari)
     assert t["streak-7"]["earned"] and t["streak-7"]["progress"] == 7
     assert not t["streak-30"]["earned"] and t["streak-30"]["progress"] == 8
+
+
+def test_a_streak_follows_the_duel_clock_not_the_utc_date(duo, db):
+    """Check-ins saved on the same UTC date (advance_duel.py, or evenings in America) still count as days in a row."""
+    ari, sam = duo
+    d = finished_duel(db, ari, sam)
+    now = utcnow()
+    for i in range(7):
+        db.add(Checkin(duel_id=d.id, user_id=ari.id, day_index=i, confirmed=True, minutes=20, note="", created_at=now))
+    db.commit()
+    assert trophies(ari)["streak-7"]["earned"]
+
+
+def test_a_missed_duel_day_breaks_the_streak(duo, db):
+    ari, sam = duo
+    d = finished_duel(db, ari, sam)
+    start = utcnow() - timedelta(days=40)
+    for i in (0, 1, 2, 4, 5, 6):  # day 3 missed
+        db.add(Checkin(duel_id=d.id, user_id=ari.id, day_index=i, confirmed=True, minutes=20, note="", created_at=start + timedelta(days=i)))
+    db.commit()
+    assert trophies(ari)["streak-7"]["progress"] == 3
 
 
 def test_hat_trick_needs_three_wins_in_a_row(duo, db):

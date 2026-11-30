@@ -66,8 +66,24 @@ def test_proposals_change_the_duel_when_accepted(duo):
 def test_bad_proposals_are_refused(duo):
     ari, sam = duo
     did = start(duo)
-    assert ari.post(f"/duels/{did}/proposals", {"change": "length", "value": 5}).status_code == 422
+    assert ari.post(f"/duels/{did}/proposals", {"change": "length", "value": 7}).status_code == 422  # already 7 days
+    assert ari.post(f"/duels/{did}/proposals", {"change": "length", "value": 0}).status_code == 422
     assert ari.post(f"/duels/{did}/proposals", {"change": "minutes", "value": 0}).status_code == 422
+
+
+def test_any_duel_length_can_be_suggested(duo):
+    """Duels can be any length (1-365 days), so a suggestion is not limited to the quick picks."""
+    ari, sam = duo
+    did = start(duo)
+    msgs = ari.post(f"/duels/{did}/proposals", {"change": "length", "value": 21}).json()
+    sam.post(f"/duels/{did}/proposals/{msgs[-1]['id']}/accept")
+    assert ari.get(f"/duels/{did}").json()["lengthDays"] == 21
+
+
+def test_no_minutes_suggestion_in_a_number_duel(duo):
+    ari, sam = duo
+    did = start(duo, unit="miles")
+    assert ari.post(f"/duels/{did}/proposals", {"change": "minutes", "value": 30}).status_code == 422
 
 
 def test_a_profile_with_our_head_to_head(duo, db):
@@ -76,3 +92,26 @@ def test_a_profile_with_our_head_to_head(duo, db):
     p = ari.get(f"/users/{sam.id}/profile").json()
     assert p["person"]["name"] == "Sam" and p["myWins"] == 1 and p["theirWins"] == 0 and p["tier"] == "Bronze"
     assert ari.get("/users/nope/profile").status_code == 404
+
+
+def test_together_duels_are_not_ties_on_a_profile(duo, db):
+    ari, sam = duo
+    d = finished_duel(db, ari, sam, winner=None)
+    d.mode = "together"
+    db.commit()
+    p = ari.get(f"/users/{sam.id}/profile").json()
+    assert (p["myWins"], p["theirWins"], p["ties"]) == (0, 0, 0)
+    assert p["level"] is not None  # still counts for the friendship level
+
+
+def test_the_city_only_shows_to_people_i_have_dueled_with(duo, make_player, db):
+    ari, sam = duo
+    sam.patch("/me", {"city": "Boulder"})
+    stranger = make_player("Stranger")
+    assert stranger.get(f"/users/{sam.id}/profile").json()["city"] is None
+    assert sam.get(f"/users/{sam.id}/profile").json()["city"] == "Boulder"
+    # a pending invite is not enough; an accepted duel is
+    d = ari.post("/duels", {"hobbyId": "guitar", "minutes": 20, "friendId": sam.id}).json()
+    assert ari.get(f"/users/{sam.id}/profile").json()["city"] is None
+    sam.accept(d["id"])
+    assert ari.get(f"/users/{sam.id}/profile").json()["city"] == "Boulder"

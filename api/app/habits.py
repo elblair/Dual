@@ -171,6 +171,11 @@ def check_in(db: Session, user: User, habit_id: str, day_text: str | None) -> No
     exists = db.scalar(select(HabitCheckin).where(HabitCheckin.habit_id == habit_id, HabitCheckin.user_id == user.id, HabitCheckin.day == day))
     if exists is not None:
         raise DomainError("You already checked in today.", status=409)
+    # The day comes from the phone and may be a day either side of the server's UTC date. Never going back before my latest
+    # check-in keeps that window from counting two days at once (today, then "yesterday" or "tomorrow").
+    latest = max(_days(db, habit_id, user.id), default=None)
+    if latest is not None and day < latest:
+        raise DomainError("You already checked in for a later day.", status=409)
     db.add(HabitCheckin(habit_id=habit_id, user_id=user.id, day=day, created_at=utcnow()))
     db.flush()
 
