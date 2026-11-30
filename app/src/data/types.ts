@@ -16,6 +16,8 @@ export interface Me {
   city: string | null;
   /** Settings > "Show me on Explore": suggested to others, and my live duals appear in the Explore feed. On by default. */
   showOnExplore: boolean;
+  /** Settings > "Show me on habit leaderboards". On by default. */
+  showOnHabits: boolean;
   /** The trophy I wear as my title (its id) and the title text shown under my name; null = none. */
   titleId: string | null;
   title: string | null;
@@ -28,6 +30,7 @@ export interface ProfileInput {
   avatar?: string | null;
   city?: string | null;
   showOnExplore?: boolean;
+  showOnHabits?: boolean;
   /** Wear an earned trophy as my title, or null for none. */
   titleId?: string | null;
 }
@@ -63,6 +66,38 @@ export interface PendingCheckin {
   dayIndex: number;
   /** A photo check-in: look at it with `usePhoto(duelId, dayIndex, 'them')`, then accept (confirm) or decline it. */
   photo: boolean;
+}
+
+/** A chat message in a duel. kind "proposal" suggests a change the other player accepts or declines. */
+export interface Message {
+  id: string;
+  mine: boolean;
+  name: string;
+  text: string;
+  kind: 'text' | 'proposal';
+  change: 'pause' | 'minutes' | 'length' | null;
+  value: number | null;
+  status: 'open' | 'accepted' | 'declined' | null;
+  /** When (ISO). */
+  at: string;
+}
+
+export type ProposalChange = 'pause' | 'minutes' | 'length';
+
+/** Someone's public profile, with our head to head. */
+export interface Profile {
+  person: Person;
+  bio: string | null;
+  city: string | null;
+  interests: string[];
+  tier: string;
+  duelsWon: number;
+  daysCheckedIn: number;
+  trophiesEarned: number;
+  myWins: number;
+  theirWins: number;
+  ties: number;
+  level: string | null;
 }
 
 /** A check-in photo, as base64 (show it with a `data:` URI, see `photoUri`). */
@@ -119,6 +154,9 @@ export interface Duel {
   inviteCode: string | null;
   /** Posted on Explore for anyone to accept ("Search for a partner"). */
   findPartner: boolean;
+  /** Coins each side bet on themselves (0 = no bet). Win: as many more; lose: lost; tie: kept. */
+  myStake: number;
+  theirStake: number;
   /** When the duel started (ISO). Null while pending. */
   startedAt: string | null;
   /** Index of the current day, 0 to 6. 7 once the duel is finished. */
@@ -169,6 +207,8 @@ export interface CreateDuelInput {
   lengthDays?: number;
   /** "Search for a partner": post it on Explore for anyone to accept (no friendId). */
   findPartner?: boolean;
+  /** Coins I bet on myself (one of BET_AMOUNTS; compete duels only). */
+  stake?: number;
 }
 
 export interface AuthInput {
@@ -227,6 +267,11 @@ export interface OpenDuel {
   creator: Person;
   /** When it was posted (ISO). */
   postedAt: string;
+  /** Opens it on the Accept screen (its rules and bet). */
+  inviteCode: string;
+  verification: Verification;
+  /** Coins the poster bet on themselves (match it to accept the bet). */
+  stake: number;
 }
 
 /** Explore feed: a live dual between two other people who both show on Explore. */
@@ -255,6 +300,39 @@ export interface Explore {
   openDuels: OpenDuel[];
 }
 
+/** A community habit on Explore ("Read 20 pages a day"): a fixed list anyone can join (rules: api/app/habits.py). */
+export interface Habit {
+  id: string;
+  title: string;
+  /** Catalog hobby ids it suits. */
+  hobbyIds: string[];
+  /** How many people are in it. */
+  members: number;
+  joined: boolean;
+  checkedInToday: boolean;
+  myStreak: number;
+  /** It suits one of my interests. */
+  matchesInterests: boolean;
+  /** A few of the people in it, for the faces on its card. */
+  faces: Person[];
+}
+
+export interface HabitRow {
+  person: Person;
+  /** Days in a row up to today. */
+  streak: number;
+  /** Days done in the last 7 days. */
+  week: number;
+  total: number;
+  checkedInToday: boolean;
+  isYou: boolean;
+}
+
+/** A habit with everyone in it, best week first. */
+export interface HabitDetail extends Habit {
+  leaderboard: HabitRow[];
+}
+
 /** One avatar piece for sale (rules: api/app/progression.py SHOP). Pieces not listed are free. */
 export interface ShopItem {
   /** An avatar piece id (src/avatar/parts.ts). */
@@ -272,37 +350,18 @@ export interface Shop {
   coins: number;
   tier: string;
   items: ShopItem[];
+  /** How coins are earned, for the "+10 coins" moments (rules: api/app/progression.py). */
+  rates: CoinRates;
 }
 
-/** A community habit on Explore ("Read 20 pages a day"): a fixed list anyone can join (rules: api/app/habits.py). */
-export interface Habit {
-  id: string;
-  title: string;
-  /** Catalog hobby ids it suits. */
-  hobbyIds: string[];
-  /** How many people are in it. */
-  members: number;
-  joined: boolean;
-  checkedInToday: boolean;
-  myStreak: number;
-  /** It suits one of my interests. */
-  matchesInterests: boolean;
-}
-
-export interface HabitRow {
-  person: Person;
-  /** Days in a row up to today. */
-  streak: number;
-  /** Days done in the last 7 days. */
-  week: number;
-  total: number;
-  checkedInToday: boolean;
-  isYou: boolean;
-}
-
-/** A habit with everyone in it, best week first. */
-export interface HabitDetail extends Habit {
-  leaderboard: HabitRow[];
+export interface CoinRates {
+  checkIn: number;
+  finishedDuel: number;
+  duelWon: number;
+  trophy: number;
+  habitCheckIn: number;
+  /** The amounts you can bet on yourself. */
+  stakes: number[];
 }
 
 /** You screen, all computed from the database. */

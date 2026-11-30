@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app import logic, trophies
+from app import logic, profiles, trophies
 from app.db import get_db
 from app.models import User
-from app.schemas import StatsOut, UserHitOut
+from app.schemas import ProfileOut, StatsOut, UserHitOut
 from app.security import current_user
 
 router = APIRouter(tags=["users"])
@@ -23,3 +23,11 @@ def my_stats(user: User = Depends(current_user), db: Session = Depends(get_db)) 
     stats.trophies = trophies.trophies_for(db, user)
     db.commit()
     return stats
+
+
+@router.get("/users/{user_id}/profile", response_model=ProfileOut)
+def profile(user_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> ProfileOut:
+    """Someone's public profile and our head to head."""
+    result = profiles.profile_of(db, user, user_id)
+    db.commit()
+    return result

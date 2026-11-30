@@ -16,6 +16,7 @@ from app.models import HabitCheckin, HabitMember, User
 from app.schemas import HabitDetailOut, HabitOut, HabitRowOut
 
 WEEK_DAYS = 7
+FACES = 4  # faces on a habit card
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,9 @@ def _days(db: Session, habit_id: str, user_id: str) -> set[date]:
 def _summary(db: Session, habit: Habit, user: User, today: date, matches: bool) -> HabitOut:
     members = [m for m in _members(db, habit.id) if (u := db.get(User, m.user_id)) is not None and u.deleted_at is None]
     joined = any(m.user_id == user.id for m in members)
+    # faces: me first if I'm in, then the newest members who show on habit leaderboards
+    shown = [db.get(User, m.user_id) for m in sorted(members, key=lambda m: (m.user_id != user.id, -m.joined_at.timestamp()))]
+    faces = [person_for(u, user.id) for u in shown if u.id == user.id or u.show_on_habits][:FACES]
     mine = _days(db, habit.id, user.id) if joined else set()
     return HabitOut(
         id=habit.id,
@@ -103,6 +107,7 @@ def _summary(db: Session, habit: Habit, user: User, today: date, matches: bool) 
         checked_in_today=today in mine,
         my_streak=_streak(mine, today),
         matches_interests=matches,
+        faces=faces,
     )
 
 
@@ -126,6 +131,8 @@ def habit_detail(db: Session, user: User, habit_id: str, today_text: str | None)
         person = db.get(User, m.user_id)
         if person is None or person.deleted_at is not None:
             continue
+        if person.id != user.id and not person.show_on_habits:
+            continue  # Settings: hidden from habit leaderboards (still counted as a member)
         days = _days(db, habit.id, person.id)
         rows.append(
             HabitRowOut(

@@ -153,10 +153,11 @@ export const PALETTE_OF: Record<ColorGroup, 'skin' | 'hair' | 'eyes' | 'cloth'> 
   top: 'cloth', outer: 'cloth', inner: 'cloth', dress: 'cloth', bow: 'cloth', hatDetail: 'cloth', pattern: 'cloth', bottom: 'cloth', shoes: 'cloth', hat: 'cloth', scarf: 'cloth', held: 'cloth',
 };
 
-/** Where a new avatar starts in the editor (a look, not someone's data): plain, just a face; the person picks the rest. */
+/** Where a new avatar starts in the editor (a look, not someone's data): a plain white doll with just a face; the person
+ * picks a skin tone and the rest. */
 export const STARTER_LOOK: Look = {
   parts: { body: 'body', eyes: 'eyes1', brows: 'brows1', nose: 'nose1', mouth: 'mouth1' },
-  colors: { skin: 'f6d3bd', hair: '6b4f3f', eyes: '8fb3de', top: 'f4c2cc', bottom: 'c3d9f2', shoes: 'ffffff', outer: 'c3d9f2', inner: 'fbecb0', dress: 'cfe8c4', bow: 'f2c9e2', hat: 'fbecb0', hatDetail: 'f4c2cc', pattern: 'ffffff', scarf: 'c3d9f2', held: 'e3d9cf' },
+  colors: { skin: 'ffffff', hair: '6b4f3f', eyes: '8fb3de', top: 'f4c2cc', bottom: 'c3d9f2', shoes: 'ffffff', outer: 'c3d9f2', inner: 'fbecb0', dress: 'cfe8c4', bow: 'f2c9e2', hat: 'fbecb0', hatDetail: 'f4c2cc', pattern: 'ffffff', scarf: 'c3d9f2', held: 'e3d9cf' },
 };
 
 const HEX = /^[0-9a-f]{6}$/;
@@ -197,5 +198,30 @@ export function decodeLook(text: string | null | undefined): Look | null {
     if (group in PALETTE_OF && HEX.test(hex ?? '')) look.colors[group as ColorGroup] = hex;
   }
   for (const slot of REQUIRED) if (!look.parts[slot]) look.parts[slot] = STARTER_LOOK.parts[slot];
+  return look;
+}
+
+/** How likely the dice put something in an optional slot (the rest: hair always, clothes usually, extras sometimes). */
+const DICE_ODDS: Partial<Record<Slot, number>> = {
+  hair: 0.95, bangs: 0.6, top: 0.85, bottom: 0.9, dress: 0.2, outer: 0.3, shoes: 0.9, hat: 0.25, glasses: 0.2,
+  earrings: 0.25, piercings: 0.1, freckles: 0.3, facialHair: 0.15, scarf: 0.1, held: 0.2,
+};
+
+/** A random look from the pieces someone has (closet: the ids they may wear per slot) and the color palettes. */
+export function randomLook(closet: (slot: Slot) => string[], palette: (group: ColorGroup) => readonly string[]): Look {
+  const pick = <T,>(xs: readonly T[]): T | undefined => xs[Math.floor(Math.random() * xs.length)];
+  let look: Look = { parts: { body: 'body' }, colors: {} };
+  for (const slot of RENDER_ORDER) {
+    if (slot === 'body') continue;
+    const ids = closet(slot);
+    if (!ids.length) continue;
+    const required = REQUIRED.includes(slot);
+    if (!required && Math.random() > (DICE_ODDS[slot] ?? 0.3)) continue;
+    look = wear(look, slot, pick(ids) ?? null);
+  }
+  for (const group of Object.keys(PALETTE_OF) as ColorGroup[]) {
+    const hex = pick(palette(group));
+    if (hex) look.colors[group] = hex;
+  }
   return look;
 }

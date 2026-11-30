@@ -1,7 +1,7 @@
 import { storage } from '@/lib/storage';
 import { localDay } from '@/lib/dates';
 import type { DataSource } from './source';
-import type { Duel, Explore, Groups, Habit, HabitDetail, Me, Photo, Shop, Stats, UserHit } from './types';
+import type { Duel, Explore, Groups, Habit, HabitDetail, Me, Message, Photo, Profile, Shop, Stats, UserHit } from './types';
 
 const TOKEN_KEY = 'dual.token';
 /** Generous on purpose: the free Render tier takes about a minute to wake up after being idle. */
@@ -154,7 +154,7 @@ export function createApiSource(baseUrl: string): DataSource {
     getDuel: (id) => request<Duel>('GET', `/duels/${encodeURIComponent(id)}`),
     getDuelByCode: (code) => request<Duel>('GET', `/duels/by-code/${encodeURIComponent(code.trim())}`),
     createDuel: (input) => mutate<Duel>('POST', '/duels', input),
-    acceptDuel: (id) => duelPost(id, 'accept'),
+    acceptDuel: (id, stake = 0) => duelPost(id, 'accept', { stake }),
     suggestVerification: (id, verification) => duelPost(id, 'suggest', { verification }),
     async cancelInvite(id) {
       await mutate<null>('DELETE', `/duels/${encodeURIComponent(id)}`);
@@ -164,6 +164,11 @@ export function createApiSource(baseUrl: string): DataSource {
     checkInPhoto: (id, image, amount) => duelPost(id, 'checkin/photo', amount != null ? { image, amount } : { image }),
     declineFriend: (id) => duelPost(id, 'decline'),
     getPhoto: (id, day, who) => request<Photo>('GET', `/duels/${encodeURIComponent(id)}/photo/${day}?who=${who}`),
+    getMessages: (id) => request<Message[]>('GET', `/duels/${encodeURIComponent(id)}/messages`),
+    sendMessage: (id, text) => request<Message[]>('POST', `/duels/${encodeURIComponent(id)}/messages`, { text }),
+    propose: (id, change, value) => mutate<Message[]>('POST', `/duels/${encodeURIComponent(id)}/proposals`, { change, value }),
+    answerProposal: (id, messageId, accept) => mutate<Message[]>('POST', `/duels/${encodeURIComponent(id)}/proposals/${encodeURIComponent(messageId)}/${accept ? 'accept' : 'decline'}`),
+    getProfile: (userId) => request<Profile>('GET', `/users/${encodeURIComponent(userId)}/profile`),
     addCheckInDetails: (id, { minutes, note }) => duelPost(id, 'checkin/details', { minutes, note }),
     confirmFriend: (id) => duelPost(id, 'confirm'),
     restDay: (id) => duelPost(id, 'rest'),

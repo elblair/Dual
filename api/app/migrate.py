@@ -20,10 +20,12 @@ NEW_COLUMNS = {
         "unit": "VARCHAR(24)",
         "target": "INTEGER",
         "custom_hobby": "VARCHAR(80)",
+        "find_partner": "BOOLEAN NOT NULL DEFAULT FALSE",
+        "creator_stake": "INTEGER NOT NULL DEFAULT 0",
+        "opponent_stake": "INTEGER NOT NULL DEFAULT 0",
         "verification_by": "VARCHAR(12) NOT NULL DEFAULT 'creator'",
         "creator_declined_day": "INTEGER",
         "opponent_declined_day": "INTEGER",
-        "find_partner": "BOOLEAN NOT NULL DEFAULT FALSE",
     },
     "checkins": {"has_photo": "BOOLEAN NOT NULL DEFAULT FALSE", "amount": "FLOAT"},
     "users": {
@@ -31,6 +33,7 @@ NEW_COLUMNS = {
         "city": "VARCHAR(60)",
         "deleted_at": "TIMESTAMP",
         "show_on_explore": "BOOLEAN NOT NULL DEFAULT TRUE",
+        "show_on_habits": "BOOLEAN NOT NULL DEFAULT TRUE",
         "title": "VARCHAR(32)",
     },
 }

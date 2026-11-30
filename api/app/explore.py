@@ -51,6 +51,7 @@ def _open_duels(db: Session, user: User, users: dict[str, User]) -> list[OpenDue
                 id=str(d.id), hobby_id=d.hobby_id, custom_hobby=d.custom_hobby, minutes=d.minutes, goal=d.goal, length_days=d.length_days,
                 frequency=d.frequency, times_per_week=d.times_per_week, mode=d.mode, unit=d.unit, target=d.target,
                 creator=person_for(creator, user.id), posted_at=_iso(d.created_at) or "",
+                invite_code=d.invite_code or "", verification=d.verification, stake=d.creator_stake or 0,
             )
         )
     return out

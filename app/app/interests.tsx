@@ -59,7 +59,7 @@ export default function InterestsScreen() {
 
       <FadeIn style={{ gap: t.spacing.sm }}>
         <Text variant="eyebrow" color="link">
-          Step 2 of 2
+          Step 2 of 4
         </Text>
         <Text variant="title">What gets you moving?</Text>
         <Text variant="body" color="muted">

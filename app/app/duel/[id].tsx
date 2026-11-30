@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Calendar, Check, Clock, Flame, Hourglass, HeartHandshake, Pause, Trophy, Users } from 'lucide-react-native';
+import { Calendar, Check, Clock, Coins, Flame, HeartHandshake, Hourglass, MessageCircle, Pause, Trophy, Users } from 'lucide-react-native';
 import { Avatar, BackButton, Button, Card, CancelInvite, Dots, ErrorBanner, ErrorView, LoadingView, Screen, Text, TotalBar } from '@/components';
 import { MODES } from '@/data/catalog';
 import { useData, useDuel, useMe } from '@/data';
@@ -63,7 +63,13 @@ export default function DuelScreen() {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <BackButton />
         <Text variant="headerTitle">{hobbyLabel(duel)}</Text>
-        <View style={{ width: t.sizes.backButton }} />
+        {duel.opponent && duel.status !== 'pending' ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Chat with ${friendName(duel)}`} onPress={() => router.push(`/chat/${duel.id}`)} style={{ width: t.sizes.backButton, height: t.sizes.backButton, borderRadius: t.radii.pill, backgroundColor: t.colors.surfaceStrong, alignItems: 'center', justifyContent: 'center' }}>
+            <MessageCircle size={t.sizes.icon.md} color={t.colors.ink} strokeWidth={2} />
+          </Pressable>
+        ) : (
+          <View style={{ width: t.sizes.backButton }} />
+        )}
       </View>
 
       {duelError ? <ErrorBanner message={`${duelError.message} Pull down to try again.`} /> : null}
@@ -92,7 +98,9 @@ export default function DuelScreen() {
           </Text>
           <View style={{ alignItems: 'center', gap: t.spacing.s6 }}>
             {duel.opponent ? (
-              <Avatar name={friendName(duel)} tone="opponent" size="lg" look={duel.opponent?.avatar} />
+              <Pressable accessibilityRole="button" accessibilityLabel={`${friendName(duel)}’s profile`} onPress={() => router.push(`/person/${duel.opponent!.id}`)}>
+                <Avatar name={friendName(duel)} tone="opponent" size="lg" look={duel.opponent?.avatar} />
+              </Pressable>
             ) : (
               <Avatar name="Your friend has not joined yet" icon={Hourglass} tone="neutral" size="lg" />
             )}
@@ -137,6 +145,14 @@ export default function DuelScreen() {
             <Flame size={t.sizes.icon.xs} color={t.colors.orangeDark} strokeWidth={2} />
             <Text variant="captionStrong" color="orangeDark">
               {leadLabel(duel)}
+            </Text>
+          </View>
+        ) : null}
+        {duel.myStake > 0 || duel.theirStake > 0 ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.s6, paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.s6, borderRadius: t.radii.pill, backgroundColor: t.colors.coinTint }}>
+            <Coins size={t.sizes.icon.xs} color={t.colors.coin} strokeWidth={2.2} />
+            <Text variant="captionStrong" style={{ color: t.colors.coin }}>
+              {[duel.myStake > 0 ? `You bet ${duel.myStake}` : null, duel.theirStake > 0 ? `${friendName(duel)} bet ${duel.theirStake}` : null].filter(Boolean).join(' · ')}
             </Text>
           </View>
         ) : null}
@@ -280,6 +296,9 @@ export default function DuelScreen() {
       <View style={{ flex: 1 }} />
 
       {/* The result exists only once the duel has really ended. */}
+      {duel.opponent && (duel.status === 'active' || duel.status === 'paused') ? (
+        <Button label={`Chat with ${friendName(duel)} · suggest a change`} variant="soft" icon={MessageCircle} onPress={() => router.push(`/chat/${duel.id}`)} />
+      ) : null}
       {duel.status === 'finished' ? <Button label="See the result" variant="soft" onPress={() => router.push(resultHref(duel.id))} /> : null}
     </Screen>
   );

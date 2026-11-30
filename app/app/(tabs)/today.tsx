@@ -1,17 +1,20 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
-import { Camera, ChartColumn, Check, ChevronRight, Clock, HeartHandshake, Plus, Users } from 'lucide-react-native';
-import { Avatar, Button, Card, Chip, ConnectionBadge, ErrorBanner, ErrorView, LoadingView, Logo, Pill, PlayerRow, Screen, StreakCard, Text } from '@/components';
-import { useData, useDuels, useGroups, useMe, useStats, type Duel } from '@/data';
+import { ChartColumn, Check, ChevronRight, Clock, Globe, HeartHandshake, Hourglass, Mail, Plus, UserCheck, Users, type LucideIcon } from 'lucide-react-native';
+import { Avatar, AvatarStack, Button, Card, CelebrationModal, Chip, CoinToast, Confetti, ConnectionBadge, ErrorBanner, ErrorView, Logo, Pill, PlayerRow, Pulse, Screen, SkeletonScreen, StreakCard, Text, TodoRow } from '@/components';
+import { useData, useDuels, useGroups, useHabits, useMe, useShop, useStats, type Duel, type Habit } from '@/data';
+import { VERIFICATIONS } from '@/data/catalog';
+import { habitIcon } from '@/lib/habitIcons';
+import { useCelebrations } from '@/lib/useCelebrations';
+import { buzz } from '@/lib/haptics';
 import { hobbyIcons } from '@/lib/hobbyIcons';
-import { canLogMore, daysLeftLabel, isTogether, resultLabel, withText, friendName, goalText, hobbyLabel, isNumberDuel, loggedText, myDayStates, needsCheckIn, pendingInviteLabel, scoreColor, scoreText, theirDayStates, verificationChip } from '@/lib/duel';
+import { canLogMore, checkedInToday, daysLeftLabel, friendName, goalText, hobbyLabel, isNumberDuel, isTogether, loggedText, myDayStates, needsCheckIn, pendingInviteLabel, resultLabel, scoreColor, scoreText, theirDayStates, verificationChip, withText } from '@/lib/duel';
 import { todayLabel } from '@/lib/dates';
 import { recapNumbers, signed, thisWeek } from '@/lib/week';
-import { doneHref, duelHref, logHref, photoHref, resultHref, sentHref } from '@/lib/routes';
-import { VERIFICATIONS } from '@/data/catalog';
+import { duelHref, logHref, photoHref, resultHref, sentHref } from '@/lib/routes';
 import { useRefresh } from '@/lib/useRefresh';
-import { useTheme } from '@/theme';
+import { funColor, useTheme } from '@/theme';
 
 /** Today (Figma 215:185): what to do today, pending invites, and this week's progress. Everything comes from the API. */
 export default function TodayScreen() {
@@ -23,14 +26,20 @@ export default function TodayScreen() {
   // Stats and crew only add cards: if they fail to load, Today still works without them.
   const { data: stats, refetch: refetchStats } = useStats();
   const { data: groups, refetch: refetchGroups } = useGroups();
-  const { refreshing, onRefresh } = useRefresh(refetchMe, refetchDuels, refetchStats, refetchGroups);
+  const { data: habits, refetch: refetchHabits } = useHabits();
+  const { data: shop, refetch: refetchShop } = useShop();
+  const { refreshing, onRefresh } = useRefresh(refetchMe, refetchDuels, refetchStats, refetchGroups, refetchHabits, refetchShop);
   const [actionError, setActionError] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [crossed, setCrossed] = useState<string[]>([]);
+  const [reward, setReward] = useState<{ key: string; coins: number } | null>(null);
+  const celebrations = useCelebrations(stats ?? null, shop ?? null, duels ?? null);
 
   if (meLoading || duelsLoading) {
     return (
-      <Screen tabBar>
+      <Screen tabBar gap="loose">
         <ConnectionBadge />
-        <LoadingView />
+        <SkeletonScreen />
       </Screen>
     );
   }
@@ -50,8 +59,6 @@ export default function TodayScreen() {
   const live = duels.filter((d) => d.status === 'active' || d.status === 'paused');
   const finished = duels.filter((d) => d.status === 'finished');
   const toCheckIn = live.filter(needsCheckIn);
-  const toConfirm = live.filter((d) => d.status === 'active' && d.theirPending);
-  const todo = invites.length + toCheckIn.length + toConfirm.length;
   const hasHistory = duels.some((d) => d.status !== 'pending');
   const streak = stats?.currentStreak ?? 0;
   const streakSubtitle =
@@ -75,125 +82,53 @@ export default function TodayScreen() {
     }
   }
 
-  const checkIn = (d: Duel) => {
-    // A photo duel needs a photo: the photo screen takes it and checks in.
+  // To do: cross it off right here (with a pop, coins and confetti). A photo duel opens the photo screen, a number duel asks how much.
+  const doDuel = (d: Duel) => {
     if (d.verification === 'photo') {
       router.push(photoHref(d.id));
       return;
     }
-    // A number duel asks how much first.
     if (isNumberDuel(d)) {
       router.push(logHref(d.id));
       return;
     }
     run(async () => {
-      await data.checkIn(d.id);
-      router.push(doneHref(d.id));
+      setBusyId(d.id);
+      try {
+        await data.checkIn(d.id);
+        celebrate(d.id, shop?.rates.checkIn ?? 0);
+      } finally {
+        setBusyId(null);
+      }
     });
   };
-
-  // Tap the card to see the invite and suggest a different check-in method; the pill accepts it as it is.
-  const inviteCard = (d: Duel) => (
-    <Card key={d.id} variant="surface" style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="See this invite"
-        disabled={!d.inviteCode}
-        onPress={() => d.inviteCode && router.push({ pathname: '/accept', params: { code: d.inviteCode } })}
-        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}
-      >
-        <Avatar name={d.creator.name} tone="opponent" size="md" look={d.creator.avatar} />
-        <View style={{ flex: 1, gap: t.spacing.hairline }}>
-          <Text variant="bodyStrong">{d.creator.name} invited you</Text>
-          <Text variant="caption" color="muted">
-            {hobbyLabel(d)} · {goalText(d)} · {d.lengthDays} days · {VERIFICATIONS[d.verification].label}
-          </Text>
-        </View>
-      </Pressable>
-      {d.verificationProposedBy === 'me' ? (
-        <Text variant="smallStrong" color="muted">
-          Waiting
-        </Text>
-      ) : (
-        <Pill label="Accept" tone="maroon" onPress={() => run(() => data.acceptDuel(d.id))} />
-      )}
-    </Card>
-  );
-
-  const heroCard = (d: Duel) => {
-    const Icon = hobbyIcons[d.hobbyId] ?? hobbyIcons['custom'];
-    const friendDone = d.theirDays.includes(d.today) || !!d.theirPending;
-    return (
-      <Card key={d.id} variant="maroon" style={{ borderRadius: t.radii.hero, padding: t.spacing.s18, gap: t.spacing.xl }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}>
-          <View
-            style={{
-              width: t.sizes.iconTile,
-              height: t.sizes.iconTile,
-              borderRadius: t.radii.md,
-              backgroundColor: t.colors.overlayLight,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Icon size={t.sizes.icon.xl} color={t.colors.white} strokeWidth={2} />
-          </View>
-          <View style={{ flex: 1, gap: t.spacing.hairline }}>
-            <Text variant="headingSm" color="white">
-              {goalText(d)}
-            </Text>
-            <Text variant="small" color="onDarkMuted">
-              {withText(d)} · {friendDone ? 'done today' : 'not yet today'}
-            </Text>
-            {d.declinedToday ? (
-              <Text variant="small" color="onDarkMuted">
-                {`${friendName(d)} declined your photo. Take another one.`}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-        <Button
-          label={d.verification === 'photo' ? 'Add a photo' : d.unit ? `Log ${d.unit}` : 'I did it'}
-          variant="orange"
-          icon={d.verification === 'photo' ? Camera : d.unit ? Plus : Check}
-          onPress={() => checkIn(d)}
-        />
-      </Card>
-    );
-  };
-
-  const confirmCard = (d: Duel) => (
-    <Card key={d.id} variant="surface" style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="See this check-in"
-        onPress={() => router.push('/confirm')}
-        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}
-      >
-        <Avatar name={friendName(d)} tone="opponent" size="md" look={d.opponent?.avatar} />
-        <View style={{ flex: 1, gap: t.spacing.hairline }}>
-          <Text variant="bodyStrong">
-            {d.theirPending?.photo
-              ? `${friendName(d)} sent a photo`
-              : d.theirPending
-              ? `Confirm ${friendName(d)}’s ${loggedText(d, d.theirPending)}`
-              : ''}
-          </Text>
-          {d.theirPending?.note ? (
-            <Text variant="caption" color="muted">
-              “{d.theirPending.note}”
-            </Text>
-          ) : null}
-        </View>
-      </Pressable>
-      {/* A photo is looked at first (Confirm screen); a plain check-in is confirmed right here. */}
-      {d.theirPending?.photo ? (
-        <Pill label="See photo" tone="maroon" onPress={() => router.push('/confirm')} />
-      ) : (
-        <Pill label="OK" tone="maroon" onPress={() => run(() => data.confirmFriend(d.id))} />
-      )}
-    </Card>
-  );
+  const doHabit = (h: Habit) =>
+    run(async () => {
+      setBusyId(h.id);
+      try {
+        await data.habitCheckIn(h.id);
+        celebrate(h.id, shop?.rates.habitCheckIn ?? 0);
+      } finally {
+        setBusyId(null);
+      }
+    });
+  const doConfirm = (d: Duel) =>
+    d.theirPending?.photo
+      ? router.push('/confirm')
+      : run(async () => {
+          setBusyId(`c${d.id}`);
+          try {
+            await data.confirmFriend(d.id);
+            celebrate(`c${d.id}`, 0);
+          } finally {
+            setBusyId(null);
+          }
+        });
+  function celebrate(key: string, coins: number) {
+    buzz('success');
+    setCrossed((c) => [...c, key]);
+    setReward({ key: `${key}:${Date.now()}`, coins });
+  }
 
   const dualCard = (d: Duel) => (
     <Card key={d.id} variant="outline" style={{ padding: t.spacing.xxl, gap: t.spacing.md }}>
@@ -227,25 +162,98 @@ export default function TodayScreen() {
     </Card>
   );
 
-  const sentCard = (d: Duel) => (
-    <Pressable key={d.id} accessibilityRole="button" onPress={() => router.push(sentHref(d.id))}>
-    <Card variant="outline" style={{ padding: t.spacing.xxl, gap: t.spacing.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text variant="cardTitle">{hobbyLabel(d)}</Text>
-        <Text variant="smallStrong" color="muted">
-          Invited
+  // a pending invite I sent: a breathing radar while it waits (for a friend, or for anyone on Explore)
+  const sentCard = (d: Duel) => {
+    const color = funColor(t, d.id);
+    return (
+      <Pressable key={d.id} accessibilityRole="button" onPress={() => router.push(sentHref(d.id))}>
+        <Card variant="outline" style={{ padding: t.spacing.xl, gap: t.spacing.md, backgroundColor: color.bg, borderColor: 'transparent' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}>
+            <Pulse size={t.sizes.avatar.lg} color={color.accent}>
+              {d.opponent ? (
+                <Avatar name={d.opponent.name} tone="opponent" size="md" look={d.opponent.avatar} />
+              ) : (
+                <Avatar name={d.findPartner ? 'Looking for a partner' : 'Waiting for a friend'} icon={d.findPartner ? Globe : Hourglass} tone="neutral" size="md" />
+              )}
+            </Pulse>
+            <View style={{ flex: 1, gap: t.spacing.hairline }}>
+              <Text variant="eyebrow" style={{ color: color.accent }}>
+                {d.findPartner ? 'LOOKING FOR A PARTNER' : 'WAITING'}
+              </Text>
+              <Text variant="cardTitle">{goalText(d)}</Text>
+              <Text variant="caption" color="muted">
+                {d.opponent && d.verificationProposedBy === 'them'
+                  ? `${d.opponent.name} suggests ${VERIFICATIONS[d.verification].label}. Tap to answer.`
+                  : d.opponent
+                  ? `Waiting for ${d.opponent.name} to accept.`
+                  : d.findPartner
+                    ? 'Posted on Explore. The first person to accept is your opponent.'
+                    : `${pendingInviteLabel(d)}. Tap to see it again.`}
+              </Text>
+            </View>
+          </View>
+          {d.findPartner ? (
+            <Pill label="Cancel" tone="soft" onPress={() => run(() => data.cancelInvite(d.id))} style={{ alignSelf: 'flex-start' }} />
+          ) : null}
+        </Card>
+      </Pressable>
+    );
+  };
+
+  // a community habit I joined, as a card in a carousel (like Explore)
+  const habitCard = (h: Habit) => {
+    const Icon = habitIcon(h);
+    const color = funColor(t, h.id);
+    return (
+      <Pressable
+        key={h.id}
+        accessibilityRole="button"
+        accessibilityLabel={h.title}
+        onPress={() => router.push(`/habit/${h.id}`)}
+        style={{ width: t.sizes.habitCard, gap: t.spacing.sm, padding: t.spacing.lg, borderRadius: t.radii.lg, backgroundColor: color.bg }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ width: t.sizes.iconTile, height: t.sizes.iconTile, borderRadius: t.radii.pill, backgroundColor: t.colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon size={t.sizes.icon.lg} color={color.accent} strokeWidth={2} />
+          </View>
+          {h.checkedInToday ? <Check size={t.sizes.icon.lg} color={t.colors.success} strokeWidth={2.4} /> : null}
+        </View>
+        <Text variant="label" numberOfLines={2} style={{ minHeight: t.sizes.habitTitle }}>
+          {h.title}
         </Text>
-      </View>
-      <Text variant="caption" color="muted">
-        {d.opponent && d.verificationProposedBy === 'them'
-          ? `${d.opponent.name} suggests ${VERIFICATIONS[d.verification].label}. Tap to answer.`
-          : d.opponent
-          ? `Waiting for ${d.opponent.name} to accept.`
-          : `${pendingInviteLabel(d)}. They enter it with “Enter an invite code”. Tap to see it again.`}
-      </Text>
-    </Card>
-    </Pressable>
-  );
+        <AvatarStack people={h.faces} total={h.members} ring={color.bg} />
+        <Text variant="caption" color="muted">
+          {h.myStreak} in a row
+        </Text>
+      </Pressable>
+    );
+  };
+  const myHabits = (habits ?? []).filter((h) => h.joined);
+
+  // To do rows: invites to answer, partners to confirm, duels and habits to check in on. Ones done today stay, crossed off.
+  type Row = { key: string; busyKey: string; title: string; subtitle?: string; icon: LucideIcon; accent: string; done: boolean; onDo?: () => void; onOpen?: () => void };
+  const todoRows: Row[] = [
+    ...invites.map((d): Row => ({
+      key: `i${d.id}`, busyKey: `i${d.id}`, title: d.verificationProposedBy === 'me' ? `Waiting on ${d.creator.name}` : `Answer ${d.creator.name}’s invite`,
+      subtitle: d.verificationProposedBy === 'me' ? `You suggested ${VERIFICATIONS[d.verification].label}` : `${goalText(d)} · ${d.lengthDays} days · ${VERIFICATIONS[d.verification].label}`, icon: Mail,
+      accent: funColor(t, d.id).accent, done: false,
+      onDo: () => (d.inviteCode ? router.push({ pathname: '/accept', params: { code: d.inviteCode } }) : run(() => data.acceptDuel(d.id))),
+      onOpen: () => (d.inviteCode ? router.push({ pathname: '/accept', params: { code: d.inviteCode } }) : undefined),
+    })),
+    ...live.filter((d) => d.status === 'active' && (d.theirPending || crossed.includes(`c${d.id}`))).map((d): Row => ({
+      key: `c${d.id}`, busyKey: `c${d.id}`, title: `Confirm ${friendName(d)}’s check-in`, subtitle: d.theirPending ? `${loggedText(d, d.theirPending)}${d.theirPending.photo ? ' · with a photo' : ''}` : 'Confirmed',
+      icon: UserCheck, accent: funColor(t, d.id).accent, done: !d.theirPending, onDo: () => doConfirm(d), onOpen: () => router.push(duelHref(d.id)),
+    })),
+    ...live.filter((d) => needsCheckIn(d) || checkedInToday(d)).map((d): Row => ({
+      key: `d${d.id}`, busyKey: d.id, title: goalText(d), subtitle: d.declinedToday ? `${friendName(d)} declined your photo. Take another one.` : `${isTogether(d) ? 'with' : 'vs'} ${friendName(d)}${d.verification === 'photo' ? ' · photo proof' : ''}`,
+      icon: hobbyIcons[d.hobbyId] ?? hobbyIcons['custom'], accent: funColor(t, d.id).accent, done: checkedInToday(d), onDo: () => doDuel(d), onOpen: () => router.push(duelHref(d.id)),
+    })),
+    ...myHabits.map((h): Row => ({
+      key: `h${h.id}`, busyKey: h.id, title: h.title, subtitle: `Habit · ${h.myStreak} in a row`, icon: habitIcon(h), accent: funColor(t, h.id).accent,
+      done: h.checkedInToday, onDo: () => doHabit(h), onOpen: () => router.push(`/habit/${h.id}`),
+    })),
+  ].sort((a, b) => Number(a.done) - Number(b.done));
+  const todoLeft = todoRows.filter((r) => !r.done).length;
 
   const finishedCard = (d: Duel) => (
     <Pressable key={d.id} accessibilityRole="button" onPress={() => router.push(resultHref(d.id))}>
@@ -282,7 +290,7 @@ export default function TodayScreen() {
       {actionError ? <ErrorBanner message={actionError} /> : null}
 
       <Text variant="bodyStrong" color="muted">
-        Hey, {me.name} · {todo === 0 ? 'nothing to do right now' : `${todo} ${todo === 1 ? 'thing' : 'things'} to do`}
+        Hey, {me.name} · {todoLeft === 0 ? 'nothing left to do right now' : `${todoLeft} ${todoLeft === 1 ? 'thing' : 'things'} to do`}
       </Text>
 
       {hasHistory ? (
@@ -304,20 +312,43 @@ export default function TodayScreen() {
         </Card>
       ) : null}
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text variant="bodyStrong" color="muted">
-          {invites.length > 0 ? 'Pending invites' : ''}
-        </Text>
-        <Pressable accessibilityRole="link" onPress={() => router.push('/code')} hitSlop={8}>
-          <Text variant="labelMedium" color="link">
-            Enter an invite code
-          </Text>
-        </Pressable>
-      </View>
-      {invites.map(inviteCard)}
+      {/* To do: everything to tap today in one list, crossed off as you go */}
+      {todoRows.length > 0 ? (
+        <Card variant="surface" style={{ gap: 0, paddingVertical: t.spacing.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text variant="headingSm">To do</Text>
+            <Text variant="captionStrong" color="muted">
+              {todoRows.filter((r) => r.done).length} of {todoRows.length} done
+            </Text>
+          </View>
+          {reward ? <CoinToast amount={reward.coins} play={reward.key} /> : null}
+          {todoRows.map((r) => (
+            <TodoRow key={r.key} title={r.title} subtitle={r.subtitle} icon={r.icon} accent={r.accent} done={r.done} busy={busyId === r.busyKey} onDo={r.onDo} onOpen={r.onOpen} />
+          ))}
+        </Card>
+      ) : null}
 
-      {toCheckIn.map(heroCard)}
-      {toConfirm.map(confirmCard)}
+      <Pressable accessibilityRole="link" onPress={() => router.push('/code')} hitSlop={8} style={{ alignSelf: 'flex-end' }}>
+        <Text variant="labelMedium" color="link">
+          Enter an invite code
+        </Text>
+      </Pressable>
+
+      {myHabits.length > 0 ? (
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text variant="headingSm">Your habits</Text>
+            <Pressable accessibilityRole="link" onPress={() => router.navigate('/explore')} hitSlop={8}>
+              <Text variant="labelMedium" color="link">
+                Find more
+              </Text>
+            </Pressable>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: t.spacing.md, paddingRight: t.spacing.lg }}>
+            {myHabits.map(habitCard)}
+          </ScrollView>
+        </>
+      ) : null}
 
       {live.length + sent.length + finished.length > 0 ? (
         <>
@@ -396,6 +427,8 @@ export default function TodayScreen() {
           </Card>
         </Pressable>
       ) : null}
+      <Confetti play={reward?.key ?? null} />
+      <CelebrationModal celebration={celebrations.current} onClose={celebrations.dismiss} />
     </Screen>
   );
 }

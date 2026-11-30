@@ -158,6 +158,7 @@ export const PARTS: Record<string, Part> = {
   facialHair4: { id: 'facialHair4', slot: 'facialHair', line: { x: 222, y: 274, w: 45, h: 43 }, lineSrc: require('../../assets/avatar/facialHair4_l.png'), fill: { x: 225, y: 277, w: 40, h: 40 }, fillSrc: require('../../assets/avatar/facialHair4_f.png') },
   outer4: { id: 'outer4', slot: 'outer', line: { x: 209, y: 299, w: 72, h: 140 }, lineSrc: require('../../assets/avatar/outer4_l.png'), fill: { x: 211, y: 350, w: 68, h: 88 }, fillSrc: require('../../assets/avatar/outer4_f.png'), base: { x: 222, y: 301, w: 46, h: 83 }, baseSrc: require('../../assets/avatar/outer4_b.png') },
   outer5: { id: 'outer5', slot: 'outer', line: { x: 124, y: 293, w: 242, h: 143 }, lineSrc: require('../../assets/avatar/outer5_l.png'), fill: { x: 124, y: 293, w: 242, h: 143 }, fillSrc: require('../../assets/avatar/outer5_f.png'), inner: { x: 218, y: 293, w: 54, h: 130 }, innerSrc: require('../../assets/avatar/outer5_i.png'), second: { x: 124, y: 293, w: 242, h: 142 }, secondSrc: require('../../assets/avatar/outer5_s.png'), secondGroup: 'pattern' },
+  nose5: { id: 'nose5', slot: 'nose', line: { x: 238, y: 222, w: 14, h: 13 }, lineSrc: require('../../assets/avatar/nose5_l.png') },
 };
 
 /** Part ids per slot, in picker order. */
@@ -166,7 +167,7 @@ export const SLOT_PARTS: Record<string, string[]> = {
   bangs: ['bangs1', 'bangs2', 'bangs3', 'bangs4', 'bangs5', 'bangs6', 'bangs7', 'bangs8', 'bangs9', 'bangs10', 'bangs11', 'bangs12', 'bangs13', 'bangs14'],
   eyes: ['eyes1', 'eyes2', 'eyes3', 'eyes4', 'eyes5', 'eyes6'],
   brows: ['brows1', 'brows2', 'brows3', 'brows4', 'brows5', 'brows6'],
-  nose: ['nose1', 'nose2', 'nose3', 'nose4'],
+  nose: ['nose1', 'nose2', 'nose3', 'nose4', 'nose5'],
   mouth: ['mouth1', 'mouth2', 'mouth3', 'mouth4', 'mouth5', 'mouth6'],
   top: ['top1', 'top2', 'top3', 'top4', 'top5', 'top6', 'top7', 'top8', 'top9', 'top10', 'top11', 'top12', 'top13', 'top14', 'top15', 'top16'],
   outer: ['outer1', 'outer2', 'outer3', 'outer4', 'outer5'],

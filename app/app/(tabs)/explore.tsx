@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Check, ChevronRight, Flame, Search, Sparkles, Ticket, Users, X } from 'lucide-react-native';
-import { Avatar, buildSlots, Card, Dots, ErrorBanner, ErrorView, FadeIn, LoadingView, PersonRow, Pill, Screen, Text } from '@/components';
+import { Avatar, AvatarStack, buildSlots, Card, Dots, ErrorBanner, ErrorView, FadeIn, PersonRow, Pill, Screen, SkeletonScreen, Text } from '@/components';
 import { useData, useDuels, useExplore, useHabits, useMe, type Duel, type ExplorePerson, type FeedDuel, type OpenDuel, type UserHit } from '@/data';
-import { categoryOf, defaultGoal, easierMinutes, hobbyById, MINUTE_OPTIONS, searchCatalog } from '@/data/catalog';
+import { defaultGoal, easierMinutes, hobbyById, MINUTE_OPTIONS, searchCatalog } from '@/data/catalog';
 import { habitIcon } from '@/lib/habitIcons';
 import { hobbyIconRotation, hobbyIcons } from '@/lib/hobbyIcons';
 import { useRefresh } from '@/lib/useRefresh';
 import { useOnboarding } from '@/state/onboarding';
-import { useTheme } from '@/theme';
+import { funColor, useTheme } from '@/theme';
 
 const SEARCH_MIN = 2;
 const SEARCH_DELAY_MS = 300;
@@ -67,20 +67,10 @@ export default function ExploreScreen() {
   const { data: duels } = useDuels();
   const { data: explore, error, loading, refetch } = useExplore();
   const { data: habits } = useHabits();
-  const [accepting, setAccepting] = useState<string | null>(null);
-  const [acceptError, setAcceptError] = useState('');
 
-  async function acceptOpen(d: OpenDuel) {
-    setAccepting(d.id);
-    setAcceptError('');
-    try {
-      await data.acceptDuel(d.id);
-      router.push(`/duel/${d.id}`);
-    } catch (e) {
-      setAcceptError(e instanceof Error ? e.message : 'Could not accept. Try again.');
-    } finally {
-      setAccepting(null);
-    }
+  // the Accept screen shows its rules (proof, length) and any bet to match
+  function acceptOpen(d: OpenDuel) {
+    router.push({ pathname: '/accept', params: { code: d.inviteCode } });
   }
   const { refreshing, onRefresh } = useRefresh(refetch);
 
@@ -125,8 +115,8 @@ export default function ExploreScreen() {
 
   if (loading) {
     return (
-      <Screen tabBar>
-        <LoadingView />
+      <Screen tabBar gap="loose">
+        <SkeletonScreen />
       </Screen>
     );
   }
@@ -234,6 +224,7 @@ export default function ExploreScreen() {
                 <PersonRow
                   key={h.id}
                   name={h.name}
+                  look={h.avatar}
                   subtitle={h.level ? `${h.level} · ${h.emailHint}` : h.emailHint}
                   action={<Pill label="Dual" tone="maroon" onPress={() => challenge(h)} />}
                 />
@@ -255,7 +246,6 @@ export default function ExploreScreen() {
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: t.spacing.md, paddingRight: t.spacing.lg }}>
                 {habits.map((h) => {
                   const Icon = habitIcon(h);
-                  const category = categoryOf(h.hobbyIds[0])?.id as keyof typeof t.categoryTints | undefined;
                   return (
                     <Pressable
                       key={h.id}
@@ -267,9 +257,9 @@ export default function ExploreScreen() {
                         gap: t.spacing.sm,
                         padding: t.spacing.lg,
                         borderRadius: t.radii.lg,
-                        backgroundColor: t.colors.surface,
+                        backgroundColor: funColor(t, h.id).bg,
                         borderWidth: t.borders.thick,
-                        borderColor: h.joined ? t.colors.maroon : 'transparent',
+                        borderColor: h.joined ? funColor(t, h.id).accent : 'transparent',
                         opacity: pressed ? 0.85 : 1,
                       })}
                     >
@@ -281,10 +271,10 @@ export default function ExploreScreen() {
                             borderRadius: t.radii.pill,
                             alignItems: 'center',
                             justifyContent: 'center',
-                            backgroundColor: t.categoryTints[category ?? 'other'],
+                            backgroundColor: t.colors.bg,
                           }}
                         >
-                          <Icon size={t.sizes.icon.lg} color={t.colors.ink} strokeWidth={2} />
+                          <Icon size={t.sizes.icon.lg} color={funColor(t, h.id).accent} strokeWidth={2} />
                         </View>
                         {h.joined ? (
                           h.checkedInToday ? (
@@ -297,6 +287,7 @@ export default function ExploreScreen() {
                       <Text variant="label" numberOfLines={2} style={{ minHeight: t.sizes.habitTitle }}>
                         {h.title}
                       </Text>
+                      {h.faces.length ? <AvatarStack people={h.faces} total={h.members} ring={funColor(t, h.id).bg} /> : null}
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.xs }}>
                         <Users size={t.sizes.icon.xs} color={t.colors.muted} strokeWidth={2} />
                         <Text variant="caption" color="muted" numberOfLines={1}>
@@ -323,13 +314,8 @@ export default function ExploreScreen() {
                   Accept one and the dual starts right away.
                 </Text>
               </View>
-              {acceptError ? (
-                <Text variant="caption" color="maroonBright">
-                  {acceptError}
-                </Text>
-              ) : null}
               {explore.openDuels.map((d) => (
-                <Card key={d.id} variant="surface" style={{ gap: t.spacing.md, padding: t.spacing.lg }}>
+                <Card key={d.id} variant="surface" style={{ gap: t.spacing.md, padding: t.spacing.lg, backgroundColor: funColor(t, d.id).bg }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
                     <Avatar name={d.creator.name} tone="opponent" size="sm" look={d.creator.avatar} />
                     <View style={{ flex: 1, gap: t.spacing.hairline }}>
@@ -349,9 +335,11 @@ export default function ExploreScreen() {
                     <Text variant="caption" color="muted">
                       {d.lengthDays} days · {d.mode === 'together' ? 'together' : 'head to head'}
                       {d.frequency === 'weekly' ? ' · once a week' : d.frequency === 'perWeek' ? ` · ${d.timesPerWeek} times a week` : ' · every day'}
+                      {d.verification === 'photo' ? ' · photo proof' : d.verification === 'honor' ? ' · honor system' : ''}
+                      {d.stake ? ` · bet ${d.stake} coins` : ''}
                     </Text>
                   </View>
-                  <Pill label={accepting === d.id ? 'Accepting…' : 'Accept'} tone="maroon" onPress={() => (accepting ? undefined : acceptOpen(d))} style={{ alignSelf: 'flex-start' }} />
+                  <Pill label="See it and accept" tone="maroon" onPress={() => acceptOpen(d)} style={{ alignSelf: 'flex-start' }} />
                 </Card>
               ))}
             </FadeIn>
@@ -433,7 +421,7 @@ export default function ExploreScreen() {
             {partners.length ? (
               partners.map((p) => (
                 <Card key={p.id} variant="surface" style={{ paddingVertical: t.spacing.xs }}>
-                  <PersonRow name={p.name} subtitle={reason(p)} tone="you" action={<Pill label="Dual" tone="maroon" onPress={() => challenge(p, p.sharedInterests[0])} />} />
+                  <PersonRow name={p.name} look={p.avatar} subtitle={reason(p)} tone="you" action={<Pill label="Dual" tone="maroon" onPress={() => challenge(p, p.sharedInterests[0])} />} />
                 </Card>
               ))
             ) : (
@@ -453,8 +441,8 @@ export default function ExploreScreen() {
               {sectionTitle('People to motivate you')}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.spacing.md }}>
                 {motivators.map((p) => (
-                  <Card key={p.id} variant="surface" style={{ width: t.sizes.personCard, alignItems: 'center', gap: t.spacing.sm, padding: t.spacing.lg }}>
-                    <Avatar name={p.name} tone="opponent" size="lg" />
+                  <Card key={p.id} variant="surface" style={{ width: t.sizes.personCard, alignItems: 'center', gap: t.spacing.sm, padding: t.spacing.lg, backgroundColor: funColor(t, p.id).bg }}>
+                    <Avatar name={p.name} tone="opponent" size="lg" look={p.avatar} />
                     <Text variant="label" numberOfLines={1}>
                       {p.name}
                     </Text>
@@ -518,7 +506,7 @@ function FeedCard({ duel, onStart }: { duel: FeedDuel; onStart: () => void }) {
   const [a, b] = duel.players;
   const hobby = hobbyById(duel.hobbyId);
   return (
-    <Card variant="surface" style={{ gap: t.spacing.md, padding: t.spacing.lg }}>
+    <Card variant="surface" style={{ gap: t.spacing.md, padding: t.spacing.lg, backgroundColor: funColor(t, duel.id).bg }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
         <View style={{ flex: 1, gap: t.spacing.hairline }}>
           <Text variant="label" numberOfLines={1}>
@@ -532,6 +520,7 @@ function FeedCard({ duel, onStart }: { duel: FeedDuel; onStart: () => void }) {
       </View>
       {[a, b].map((p, i) => (
         <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
+          <Avatar name={p.name} tone={i === 0 ? 'you' : 'opponent'} size="xs" look={p.avatar} />
           <Text variant="caption" color="muted" numberOfLines={1} style={{ width: t.sizes.personCard / 2 }}>
             {p.name}
           </Text>

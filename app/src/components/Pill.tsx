@@ -3,7 +3,8 @@ import type { LucideIcon } from 'lucide-react-native';
 import { useTheme, type ColorName } from '@/theme';
 import { Text } from './Text';
 
-export type PillTone = 'maroon' | 'soft';
+/** orange = "do this now" (a check-in), only. */
+export type PillTone = 'maroon' | 'soft' | 'orange';
 
 interface PillProps {
   label: string;
@@ -16,8 +17,8 @@ interface PillProps {
 /** Small rounded action: "OK", "Copy", "Rest day · 2 left". */
 export function Pill({ label, onPress, tone = 'soft', icon: Icon, style }: PillProps) {
   const t = useTheme();
-  const bg: ColorName = tone === 'maroon' ? 'maroon' : 'surfaceStrong';
-  const fg: ColorName = tone === 'maroon' ? 'white' : 'ink';
+  const bg: ColorName = tone === 'maroon' ? 'maroon' : tone === 'orange' ? 'orange' : 'surfaceStrong';
+  const fg: ColorName = tone === 'soft' ? 'ink' : 'white';
   return (
     <Pressable
       accessibilityRole="button"

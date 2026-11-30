@@ -84,6 +84,26 @@ export default function SettingsScreen() {
       </Card>
 
       <Card variant="outline" style={{ padding: t.spacing.xxl, gap: t.spacing.lg }}>
+        <Text variant="label">Show me on habit leaderboards</Text>
+        <Text variant="caption" color="muted">
+          Other people in a habit see your streak and days this week. Off: you still count as a member, but only you see your row.
+        </Text>
+        <View style={{ flexDirection: 'row', gap: t.spacing.md }}>
+          {([true, false] as const).map((on) => (
+            <Pill
+              key={String(on)}
+              label={on ? 'On' : 'Off'}
+              tone={me.showOnHabits === on ? 'maroon' : 'soft'}
+              onPress={() => {
+                if (me.showOnHabits !== on) data.updateProfile({ showOnHabits: on }).catch(() => {});
+              }}
+              style={{ flex: 1 }}
+            />
+          ))}
+        </View>
+      </Card>
+
+      <Card variant="outline" style={{ padding: t.spacing.xxl, gap: t.spacing.lg }}>
         <Text variant="label">Signed in</Text>
         <Text variant="caption" color="muted">
           {me.email ?? me.name}

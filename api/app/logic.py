@@ -122,6 +122,8 @@ def update_profile(user: User, provided: dict) -> None:
         user.avatar = avatar or None
     if provided.get("show_on_explore") is not None:
         user.show_on_explore = bool(provided["show_on_explore"])
+    if provided.get("show_on_habits") is not None:
+        user.show_on_habits = bool(provided["show_on_habits"])
     if "city" in provided:
         city = " ".join((provided["city"] or "").split())
         if len(city) > CITY_MAX:
@@ -162,6 +164,9 @@ def delete_account(db: Session, user: User) -> None:
     from app import habits  # habits imports logic, so not at the top
 
     habits.forget(db, user)
+    from app import chat  # chat imports logic too
+
+    chat.forget(db, user)
     user.name = ""
     user.email = None
     user.password_hash = None
@@ -368,6 +373,8 @@ def build_view(db: Session, duel: Duel, viewer: User | None) -> DuelOut:
         viewer_is_creator=is_creator,
         invite_code=duel.invite_code if duel.status == "pending" else None,
         find_partner=bool(duel.find_partner),
+        my_stake=(duel.creator_stake if is_creator else duel.opponent_stake) or 0,
+        their_stake=(duel.opponent_stake if is_creator else duel.creator_stake) or 0,
         started_at=None if duel.status == "pending" else _iso(duel.started_at),
         today=duel.today,
         my_days=my_days,
@@ -522,6 +529,7 @@ def create_duel(
     custom_hobby: str | None = None,
     length_days: int = DEFAULT_LENGTH_DAYS,
     find_partner: bool = False,
+    stake: int = 0,
 ) -> Duel:
     """Start a duel. It stays pending until the other person accepts: a person picked from search sees it under
     "Pending invites", anyone else enters the invite code. Creating the same pending challenge again returns the existing one."""
@@ -559,7 +567,7 @@ def create_duel(
                _same(Duel.custom_hobby, custom_hobby),
                Duel.frequency == settings.frequency, _same(Duel.times_per_week, settings.times_per_week),
                Duel.verification == settings.verification, Duel.mode == settings.mode,
-               _same(Duel.unit, settings.unit), _same(Duel.target, settings.target), Duel.find_partner == find_partner)
+               _same(Duel.unit, settings.unit), _same(Duel.target, settings.target), Duel.find_partner == find_partner, Duel.creator_stake == stake)
         .order_by(Duel.id.desc())
     )
     if existing is not None:
@@ -582,6 +590,7 @@ def create_duel(
         creator_id=user.id,
         opponent_id=friend.id if friend else None,
         find_partner=find_partner,
+        creator_stake=stake,
         invite_code=make_code(db),
         started_at=now,
         today=0,
@@ -634,12 +643,21 @@ def suggest_verification(db: Session, duel: Duel, user: User, method: str) -> Du
     return duel
 
 
-def accept_duel(db: Session, duel: Duel, user: User) -> Duel:
+def accept_duel(db: Session, duel: Duel, user: User, stake: int = 0) -> Duel:
     """Accept the pending duel with its current verification method. Usually the invited friend; the creator when the
-    friend suggested a different method."""
+    friend suggested a different method. A bet is mutual: the friend accepting matches it, or calls it off for both
+    (stake 0). When the creator accepts the friend's suggestion, nobody matched the bet, so it is off."""
     _answer_turn(duel, user)
     if duel.creator_id != user.id:
         duel.opponent_id = user.id
+        if duel.creator_stake and stake not in (0, duel.creator_stake):
+            raise DomainError(f"Match the {duel.creator_stake}-coin bet, or accept without it.")
+        if not stake:
+            duel.creator_stake = 0
+        duel.opponent_stake = stake
+    else:
+        duel.creator_stake = 0
+        duel.opponent_stake = 0
     duel.status = "active"
     duel.started_at = utcnow()
     duel.today = 0

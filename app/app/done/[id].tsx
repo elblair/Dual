@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Check, Minus, Plus } from 'lucide-react-native';
-import { Button, Card, PlayerRow, Screen, Text, TextField, TotalBar } from '@/components';
-import { useData, useDuel, useMe } from '@/data';
+import { Button, Card, CoinToast, PlayerRow, Screen, Text, TextField, TotalBar } from '@/components';
+import { useData, useDuel, useMe, useShop } from '@/data';
 import { amountText, formatAmount, friendName, isTogether, myDayStates, myScore, theirDayStates, theirScore, togetherLabel, totalRows } from '@/lib/duel';
 import { useTheme, type Theme } from '@/theme';
 
@@ -24,6 +24,7 @@ export default function DoneScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const data = useData();
   const { data: duel } = useDuel(id);
+  const { data: shop } = useShop();
   const { data: me } = useMe();
   // Optional details for today's check-in (the one tap already logged the goal minutes and no note).
   const [minutes, setMinutes] = useState<number | null>(null);
@@ -88,6 +89,7 @@ export default function DoneScreen() {
       <Text variant="titleLg" align="center">
         {title}
       </Text>
+      {shop ? <CoinToast amount={shop.rates.checkIn} play={duel.id} /> : null}
       <Text variant="body" color="muted" align="center">
         {duel.verification === 'honor'
           ? `It counts right away. ${lead}`

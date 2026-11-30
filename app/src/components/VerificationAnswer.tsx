@@ -15,14 +15,17 @@ interface VerificationAnswerProps {
   onAccepted: () => void;
   /** Disable the buttons (for example on your own open invite). */
   disabled?: boolean;
+  /** My coins, so a bet I can't afford can't be matched. */
+  coins?: number;
 }
 
 /**
  * Answer the verification method on a pending duel: accept it (the duel starts) or suggest another one, which goes back to
  * the other side. Shows a waiting line instead when the last suggestion was mine. Used on Accept (the invited friend) and
- * Sent (the creator, after the friend suggested something else).
+ * Sent (the creator, after the friend suggested something else). A bet on the invite is matched by the friend accepting
+ * it ("Accept and match"), or called off for both ("Accept without the bet"); a suggestion calls it off too.
  */
-export function VerificationAnswer({ duel, otherName, onAccepted, disabled }: VerificationAnswerProps) {
+export function VerificationAnswer({ duel, otherName, onAccepted, disabled, coins }: VerificationAnswerProps) {
   const t = useTheme();
   const data = useData();
   const [suggesting, setSuggesting] = useState(false);
@@ -30,6 +33,8 @@ export function VerificationAnswer({ duel, otherName, onAccepted, disabled }: Ve
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const current = VERIFICATIONS[duel.verification].label;
+  // The creator's bet, for the invited friend to match (compete duels only; the creator answering a suggestion has none to match)
+  const bet = !duel.viewerIsCreator && duel.mode === 'compete' ? duel.theirStake : 0;
 
   async function run(fn: () => Promise<unknown>, after?: () => void) {
     setBusy(true);
@@ -72,8 +77,27 @@ export function VerificationAnswer({ duel, otherName, onAccepted, disabled }: Ve
           />
           <Button label="Back" variant="soft" disabled={busy} onPress={() => setSuggesting(false)} />
         </>
+      ) : bet > 0 ? (
+        <>
+          <Text variant="caption" color="muted" align="center">
+            {`${otherName} bet ${bet} coins on themselves. Match it and the winner gets the other’s ${bet}.${coins != null ? ` You have ${coins}.` : ''}`}
+          </Text>
+          <Button
+            label={`Accept and match ${bet} coins`}
+            loading={busy}
+            disabled={busy || disabled || (coins != null && coins < bet)}
+            onPress={() => run(() => data.acceptDuel(duel.id, bet), onAccepted)}
+          />
+          <Button label="Accept without the bet" variant="soft" disabled={busy || disabled} onPress={() => run(() => data.acceptDuel(duel.id, 0), onAccepted)} />
+          <Button label="Suggest a different way" variant="soft" disabled={busy || disabled} onPress={() => setSuggesting(true)} />
+        </>
       ) : (
         <>
+          {!duel.viewerIsCreator || duel.myStake === 0 ? null : (
+            <Text variant="caption" color="muted" align="center">
+              {`${otherName} didn’t match your ${duel.myStake}-coin bet, so it’s off if you accept.`}
+            </Text>
+          )}
           <Button label="Accept" loading={busy} disabled={busy || disabled} onPress={() => run(() => data.acceptDuel(duel.id), onAccepted)} />
           <Button label="Suggest a different way" variant="soft" disabled={busy || disabled} onPress={() => setSuggesting(true)} />
         </>

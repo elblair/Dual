@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Ban, ChevronDown, ChevronUp, Coins, ShoppingBag } from 'lucide-react-native';
-import { AvatarDoll, BackButton, Button, ErrorView, LoadingView, PartThumb, Pill, Screen, Text, thumbColors } from '@/components';
-import { COLOR_FOR, decodeLook, encodeLook, innerGroupOf, PALETTE_OF, secondGroupOf, REQUIRED, SECTIONS, STARTER_LOOK, wear, type ColorGroup, type Look, type Slot } from '@/avatar/look';
+import { Ban, Check, ChevronDown, ChevronUp, Coins, Scissors, Shirt, ShoppingBag, Shuffle, Smile, Sparkles, type LucideIcon } from 'lucide-react-native';
+import { AvatarDoll, BackButton, Button, Card, ErrorView, LoadingView, PartThumb, Pill, Screen, Text, thumbColors } from '@/components';
+import { COLOR_FOR, decodeLook, encodeLook, innerGroupOf, PALETTE_OF, secondGroupOf, REQUIRED, SECTIONS, STARTER_LOOK, randomLook, wear, type ColorGroup, type Look, type Slot } from '@/avatar/look';
 import { PARTS, SLOT_PARTS } from '@/avatar/parts';
 import { buzz } from '@/lib/haptics';
 import { useData, useMe, useShop, type Me, type Shop } from '@/data';
 import { useTheme } from '@/theme';
+
+/** An icon per editor section. */
+const SECTION_ICONS: Record<string, LucideIcon> = { face: Smile, hair: Scissors, clothes: Shirt, extras: Sparkles };
 
 /** A color picker that stays folded to one row (its name and current color) until tapped, like a dropdown. */
 function ColorDropdown({ label, value, palette, open, onToggle, onPick }: { label: string; value?: string; palette: readonly string[]; open: boolean; onToggle: () => void; onPick: (hex: string) => void }) {
@@ -87,6 +90,8 @@ function AvatarEditor({ me, shop, setup }: { me: Me; shop: Shop; setup: boolean 
   const category = categories.find((c) => c.key === categoryKey) ?? categories[0];
   const [openColor, setOpenColor] = useState<ColorGroup | null>(null);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const [error, setError] = useState('');
   const tile = t.sizes.avatarOption;
 
@@ -115,7 +120,8 @@ function AvatarEditor({ me, shop, setup }: { me: Me; shop: Shop; setup: boolean 
   }
 
   function leave() {
-    if (setup) router.replace('/today');
+    // making an account: the avatar is followed by picking a habit to start with
+    if (setup) router.replace('/start-habits');
     else router.back();
   }
 
@@ -124,7 +130,9 @@ function AvatarEditor({ me, shop, setup }: { me: Me; shop: Shop; setup: boolean 
     setError('');
     try {
       await data.updateProfile({ avatar: value });
-      leave();
+      buzz('success');
+      setSaved(true);
+      setTimeout(leave, t.motion.celebrate); // a moment of "Saved!" first
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save. Try again.');
       setSaving(false);
@@ -143,9 +151,22 @@ function AvatarEditor({ me, shop, setup }: { me: Me; shop: Shop; setup: boolean 
   });
 
   const slot = category.slot;
+  const changed = encodeLook(look) !== encodeLook(decodeLook(me.avatar) ?? STARTER_LOOK);
+
+  function back() {
+    if (changed && !saved) setConfirmLeave(true);
+    else leave();
+  }
+
+  function roll() {
+    buzz('tap');
+    setLook(randomLook((s) => closetOf(s), (g) => t.avatarColors[PALETTE_OF[g]]));
+  }
+
   // the closet: free pieces, pieces I bought, and whatever I am wearing; the rest is in the Shop
   const forSale = new Set(shop.items.map((i) => i.id));
   const owned = new Set(shop.items.filter((i) => i.owned).map((i) => i.id));
+  const closetOf = (s: Slot) => SLOT_PARTS[s].filter((id) => !forSale.has(id) || owned.has(id));
   const closet = slot ? SLOT_PARTS[slot].filter((id) => !forSale.has(id) || owned.has(id) || look.parts[slot] === id) : [];
   const moreInShop = slot ? SLOT_PARTS[slot].some((id) => forSale.has(id) && !owned.has(id)) : false;
 
@@ -153,6 +174,9 @@ function AvatarEditor({ me, shop, setup }: { me: Me; shop: Shop; setup: boolean 
     <Screen scroll gap="loose">
       {setup ? (
         <View style={{ gap: t.spacing.xs }}>
+          <Text variant="eyebrow" color="link">
+            Step 3 of 4
+          </Text>
           <Text variant="title">Make your avatar</Text>
           <Text variant="subtitle" color="muted">
             Pick a look to start. More outfits and extras come as you play.
@@ -160,7 +184,7 @@ function AvatarEditor({ me, shop, setup }: { me: Me; shop: Shop; setup: boolean 
         </View>
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}>
-          <BackButton />
+          <BackButton onPress={back} />
           <Text variant="headerTitle" style={{ flex: 1 }}>
             Your avatar
           </Text>
@@ -168,14 +192,47 @@ function AvatarEditor({ me, shop, setup }: { me: Me; shop: Shop; setup: boolean 
         </View>
       )}
 
-      <View style={{ alignItems: 'center', paddingVertical: t.spacing.lg, borderRadius: t.radii.lg, backgroundColor: t.colors.avatarStage }}>
-        <AvatarDoll look={look} width={t.sizes.avatarPreview} />
+      {confirmLeave ? (
+        <Card variant="surface" style={{ gap: t.spacing.md }}>
+          <Text variant="label">Leave without saving?</Text>
+          <Text variant="caption" color="muted">
+            Your changes to your avatar will be lost.
+          </Text>
+          <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
+            <Pill label="Keep editing" tone="maroon" onPress={() => setConfirmLeave(false)} style={{ flex: 1 }} />
+            <Pill label="Leave" onPress={leave} style={{ flex: 1 }} />
+          </View>
+        </Card>
+      ) : null}
+
+      {/* the stage: the avatar on a soft colored card, with the dice in the corner */}
+      <View style={{ alignItems: 'center', paddingVertical: t.spacing.xl, borderRadius: t.radii.hero, backgroundColor: t.funColors[3].bg }}>
+        <View style={{ padding: t.spacing.md, borderRadius: t.radii.hero, backgroundColor: t.colors.avatarStage }}>
+          <AvatarDoll look={look} width={t.sizes.avatarPreview} />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Surprise me: a random look"
+          onPress={roll}
+          style={{ position: 'absolute', top: t.spacing.md, right: t.spacing.md, width: t.sizes.iconTile, height: t.sizes.iconTile, borderRadius: t.radii.pill, backgroundColor: t.colors.bg, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Shuffle size={t.sizes.icon.lg} color={t.funColors[3].accent} strokeWidth={2.2} />
+        </Pressable>
+        {saved ? (
+          <View style={{ position: 'absolute', bottom: t.spacing.md, flexDirection: 'row', alignItems: 'center', gap: t.spacing.xs, paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.xs, borderRadius: t.radii.pill, backgroundColor: t.colors.success }}>
+            <Check size={t.sizes.icon.sm} color={t.colors.white} strokeWidth={3} />
+            <Text variant="smallStrong" color="white">
+              Saved!
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
-        {SECTIONS.map((s) => (
-          <Pill key={s.key} label={s.label} tone={s.key === section ? 'maroon' : 'soft'} onPress={() => chooseSection(s.key)} style={{ flex: 1 }} />
-        ))}
+        {SECTIONS.map((s) => {
+          const Icon = SECTION_ICONS[s.key] ?? Sparkles;
+          return <Pill key={s.key} label={s.label} icon={Icon} tone={s.key === section ? 'maroon' : 'soft'} onPress={() => chooseSection(s.key)} style={{ flex: 1, paddingHorizontal: t.spacing.sm }} />;
+        })}
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: t.spacing.sm, alignItems: 'center' }}>
