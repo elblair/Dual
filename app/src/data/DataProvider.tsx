@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { dataSource } from './dataSource';
 import type { DataSource } from './source';
-import type { Duel, Groups, Me, Stats } from './types';
+import type { Duel, Explore, Groups, Habit, HabitDetail, Me, Message, Photo, Profile, Shop, Stats } from './types';
 
 const VersionContext = createContext(0);
 
@@ -25,6 +25,9 @@ export interface Query<T> {
   /** Fetch again now (pull-to-refresh). Resolves when the answer is in. */
   refetch: () => Promise<void>;
 }
+
+/** How often an open chat checks for new messages. */
+const CHAT_POLL_MS = 5000;
 
 function useQuery<T>(load: () => Promise<T>): Query<T> {
   const version = useContext(VersionContext);
@@ -72,12 +75,53 @@ export function useDuelByCode(code: string | undefined): Query<Duel> {
   return useQuery(useCallback(() => (code ? dataSource.getDuelByCode(code) : Promise.reject(new Error('No code'))), [code]));
 }
 
+/** The photo of a check-in (mine or my friend's) on a day. Pass no id to skip loading. */
+export function usePhoto(id: string | undefined, day: number | undefined, who: 'me' | 'them'): Query<Photo> {
+  return useQuery(
+    useCallback(
+      () => (id && day !== undefined ? dataSource.getPhoto(id, day, who) : Promise.reject(new Error('No photo'))),
+      [id, day, who],
+    ),
+  );
+}
+
 export function useStats(): Query<Stats> {
   return useQuery(useCallback(() => dataSource.getStats(), []));
 }
 
 export function useGroups(): Query<Groups> {
   return useQuery(useCallback(() => dataSource.getGroups(), []));
+}
+
+export function useShop(): Query<Shop> {
+  return useQuery(useCallback(() => dataSource.getShop(), []));
+}
+
+/** A duel's chat, refreshed every few seconds while the screen is open. */
+export function useMessages(duelId: string | undefined): Query<Message[]> {
+  const query = useQuery(useCallback(() => (duelId ? dataSource.getMessages(duelId) : Promise.resolve([])), [duelId]));
+  const { refetch } = query;
+  useEffect(() => {
+    const timer = setInterval(refetch, CHAT_POLL_MS);
+    return () => clearInterval(timer);
+  }, [refetch]);
+  return query;
+}
+
+export function useProfile(userId: string | undefined): Query<Profile> {
+  return useQuery(useCallback(() => (userId ? dataSource.getProfile(userId) : Promise.reject(new Error('No person'))), [userId]));
+}
+
+export function useHabits(): Query<Habit[]> {
+  return useQuery(useCallback(() => dataSource.getHabits(), []));
+}
+
+export function useHabit(id: string | undefined): Query<HabitDetail> {
+  return useQuery(useCallback(() => (id ? dataSource.getHabit(id) : Promise.reject(new Error('No habit id'))), [id]));
+}
+
+export function useExplore(): Query<Explore> {
+  return useQuery(useCallback(() => dataSource.getExplore(), []));
 }
 
 export type ConnectionStatus = 'checking' | 'live' | 'offline' | 'mock';

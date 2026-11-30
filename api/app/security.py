@@ -42,7 +42,7 @@ def current_user(
     except jwt.PyJWTError:
         raise DomainError("Your session expired. Please sign in again.", status=401)
     user = db.get(User, payload.get("sub"))
-    if user is None:
+    if user is None or user.deleted_at is not None:
         raise DomainError("Your session expired. Please sign in again.", status=401)
     return user
 
@@ -58,4 +58,5 @@ def optional_user(
         payload = jwt.decode(creds.credentials, get_settings().jwt_secret, algorithms=["HS256"])
     except jwt.PyJWTError:
         return None
-    return db.get(User, payload.get("sub"))
+    user = db.get(User, payload.get("sub"))
+    return user if user is not None and user.deleted_at is None else None

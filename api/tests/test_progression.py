@@ -31,13 +31,22 @@ def finished_duel(db, a, b, *, winner="creator", checkins_a=0, checkins_b=0, con
 
 def test_xp_values_and_tier_thresholds_come_from_one_config_file():
     assert (cfg.XP_PER_CHECKIN, cfg.XP_PER_CONFIRMED_FRIEND_CHECKIN, cfg.XP_PER_DUEL_WON) == (10, 25, 50)
-    assert [(t.name, t.min_xp) for t in cfg.TIERS] == [("Bronze", 0), ("Silver", 300), ("Gold", 800)]
+    assert [(t.name, t.min_xp) for t in cfg.TIERS] == [("Bronze", 0), ("Silver", 500), ("Gold", 1200), ("Platinum", 2500), ("Diamond", 5000)]
     assert list(cfg.FRIENDSHIP_LEVELS) == [(6, "Ride or die"), (3, "Regulars"), (1, "New rivals")]
 
 
 @pytest.mark.parametrize(
     "xp, tier, nxt",
-    [(0, "Bronze", "Silver"), (299, "Bronze", "Silver"), (300, "Silver", "Gold"), (799, "Silver", "Gold"), (800, "Gold", None), (5000, "Gold", None)],
+    [
+        (0, "Bronze", "Silver"),
+        (499, "Bronze", "Silver"),
+        (500, "Silver", "Gold"),
+        (1199, "Silver", "Gold"),
+        (1200, "Gold", "Platinum"),
+        (2500, "Platinum", "Diamond"),
+        (5000, "Diamond", None),
+        (99999, "Diamond", None),
+    ],
 )
 def test_tier_for_xp(xp, tier, nxt):
     assert cfg.tier_for(xp).name == tier
@@ -57,9 +66,15 @@ def test_friendship_level_for_finished_duels(n, level):
 
 def test_a_new_account_has_no_xp(player):
     s = player.get("/me/stats").json()
-    assert (s["xp"], s["tier"], s["nextTier"], s["xpToNext"], s["progress"]) == (0, "Bronze", "Silver", 300, 0.0)
+    assert (s["xp"], s["tier"], s["nextTier"], s["xpToNext"], s["progress"]) == (0, "Bronze", "Silver", 500, 0.0)
     assert s["restDaysPerDuel"] == 2
-    assert [(t["name"], t["reached"]) for t in s["tiers"]] == [("Bronze", True), ("Silver", False), ("Gold", False)]
+    assert [(t["name"], t["reached"]) for t in s["tiers"]] == [
+        ("Bronze", True),
+        ("Silver", False),
+        ("Gold", False),
+        ("Platinum", False),
+        ("Diamond", False),
+    ]
 
 
 def test_my_check_in_is_worth_10_xp(active_duel):
@@ -101,26 +116,34 @@ def test_progress_runs_from_the_tier_to_the_next_one(duo, db):
     ari, sam = duo
     finished_duel(db, ari, sam, winner="opponent", checkins_a=7, checkins_b=0)  # 70 XP
     s = ari.get("/me/stats").json()
-    assert (s["xp"], s["tier"], s["xpToNext"]) == (70, "Bronze", 230)
-    assert s["progress"] == round(70 / 300, 4)
+    assert (s["xp"], s["tier"], s["xpToNext"]) == (70, "Bronze", 430)
+    assert s["progress"] == round(70 / 500, 4)
 
 
 def reach_silver(db, ari, sam):
-    for _ in range(5):  # 5 finished duels x 7 own check-ins = 350 XP
+    for _ in range(8):  # 8 finished duels x 7 own check-ins = 560 XP
         finished_duel(db, ari, sam, winner="opponent", checkins_a=7)
 
 
-def test_silver_is_reached_at_300_xp_and_gold_at_800(duo, db):
+def test_silver_is_reached_at_500_xp_and_gold_at_1200(duo, db):
     ari, sam = duo
     reach_silver(db, ari, sam)
     s = ari.get("/me/stats").json()
-    assert (s["xp"], s["tier"], s["nextTier"], s["xpToNext"]) == (350, "Silver", "Gold", 450)
+    assert (s["xp"], s["tier"], s["nextTier"], s["xpToNext"]) == (560, "Silver", "Gold", 640)
     assert s["restDaysPerDuel"] == 3
-    for _ in range(7):
-        finished_duel(db, ari, sam, winner="opponent", checkins_a=7)  # +490 = 840
+    for _ in range(10):
+        finished_duel(db, ari, sam, winner="opponent", checkins_a=7)  # +700 = 1260
     s = ari.get("/me/stats").json()
-    assert (s["tier"], s["nextTier"], s["xpToNext"], s["progress"]) == ("Gold", None, None, 1.0)
-    assert [t["perk"] for t in s["tiers"]] == [None, "3 rest days per duel instead of 2", "Start group rivalries (coming later)"]
+    assert (s["tier"], s["nextTier"], s["xpToNext"]) == ("Gold", "Platinum", 1240)
+    assert [t["perk"] for t in s["tiers"]] == [None, "3 rest days per duel instead of 2", "Start group rivalries (coming later)", None, None]
+
+
+def test_diamond_is_the_top(duo, db):
+    ari, sam = duo
+    for _ in range(72):  # 72 x 70 = 5040 XP
+        finished_duel(db, ari, sam, winner="opponent", checkins_a=7)
+    s = ari.get("/me/stats").json()
+    assert (s["tier"], s["nextTier"], s["xpToNext"], s["progress"]) == ("Diamond", None, None, 1.0)
 
 
 # ---------------------------------------------------------------- the working perk: a third rest day
@@ -141,7 +164,7 @@ def test_silver_gets_three_rest_days_and_the_api_enforces_it(active_duel, db):
     ari, sam, duel_id = active_duel
     reach_silver(db, ari, sam)
     assert ari.duel(duel_id)["restLeft"] == 3
-    assert sam.duel(duel_id)["restLeft"] == 3  # Ari's 35 confirmed check-ins are worth 875 XP to Sam: Gold, which also has 3
+    assert sam.duel(duel_id)["restLeft"] == 3  # Ari's 56 confirmed check-ins are worth 1400 XP to Sam: Gold, which also has 3
     for day in (1, 2):
         db.add(RestDay(duel_id=int(duel_id), user_id=ari.id, day_index=day))
     db.commit()

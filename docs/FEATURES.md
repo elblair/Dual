@@ -11,7 +11,7 @@ Status: **proposal, nothing built.** Waiting for the team's OK on the recommenda
 - **Hard rule:** everything on screen comes from the database. The Base frames are full of sample content (Eleanor, Tanish, "12-day streak", "$5 → charity", "FLR3-28", "412 min", "A VS E" avatars). None of that is copied: a feature is only recommended if it can be computed from real rows, and any text such as names or numbers is generated.
 - **Team cut list:** no Dual+, no stranger matching, no in-app chat, no hardcoded/sample data. Earlier cuts that still stand unless the team reverses them: stakes/money, Strava/sync, XP, tiers, Apple/Google sign-in, lock-screen widget, Sunday recap sent as a message, accepting via web link.
 - **Environment:** Expo Go SDK 58 (no custom native modules, no dev builds), Neon free Postgres, Render free web service, no paid services. Remote push notifications are not available in Expo Go on Android, and HealthKit/Health Connect/Garmin need native modules or paid/approved developer programs.
-- **Four tabs only** (Today, Groups, "+", You). The Base row has five (Home, Explore, "+", Recap, Profile), so Explore and Recap would have to live inside the four tabs (cards or sub-screens), not as new tabs.
+- **Tabs (decided Nov 2026):** Home, Groups, "+", Explore, Profile, so the + is centered. Explore is built on real data; Figma's starter challenges, category chips, group rivalries and Follow are not built.
 
 Legend: **Status** built / partly / missing. **Expo Go + free** = works in Expo Go and on free tiers with no paid service (yes / yes, with caveat / no). **Effort** S (about half a day), M (1 to 2 days), L (3+ days). **Risk** = risk to the working register -> duel -> accept -> check-in flow.
 

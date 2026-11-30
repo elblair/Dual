@@ -3,6 +3,8 @@ import { Platform, Share } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useData } from '@/data';
+import { minutesPace } from '@/data/catalog';
+import { numberGoal } from '@/lib/duel';
 import { sentHref } from '@/lib/routes';
 import { useOnboarding, type PickedFriend } from '@/state/onboarding';
 
@@ -25,23 +27,48 @@ async function copyText(text: string) {
 export function useChallenge() {
   const data = useData();
   const router = useRouter();
-  const { hobby, minutes, goal, reset } = useOnboarding();
+  const { hobby, minutes, goal, customHobby, frequency, timesPerWeek, unit, target, lengthDays, stake, verification, mode, reset } = useOnboarding();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   /** Set when the share sheet was cancelled (iOS reports it): the code exists but was not sent, so we stay on the screen. */
   const [waitingCode, setWaitingCode] = useState<string | null>(null);
 
   /** The text a friend gets (the invite code is added when it is sent). */
-  const message = `I’m ${hobby.phrase} ${minutes} min a day this week. Dual me so I don’t quit? ${hobby.emoji}`;
+  const lengthLabel = lengthDays === 7 ? 'this week' : `for ${lengthDays} days`;
+  const hobbyName = hobby.id === 'custom' ? (customHobby ?? 'my hobby') : hobby.phrase;
+  const countWhat = unit?.trim();
+  // A number duel is a count ("Most push-ups for 2 days"); otherwise the daily minutes.
+  const message = countWhat
+    ? mode === 'together'
+      ? `${numberGoal(countWhat, target, mode)} ${lengthLabel}: want to do it with me? ${hobby.emoji}`
+      : `${numberGoal(countWhat, target)} ${lengthLabel}: think you can beat me? Dual me! ${hobby.emoji}`
+    : `I’m ${hobby.id === 'custom' ? 'doing ' : ''}${hobbyName} ${minutesPace(minutes, frequency, timesPerWeek)} ${lengthLabel}. Dual me so I don’t quit? ${hobby.emoji}`;
 
-  async function send(friend: PickedFriend | null) {
+  /** Invite a friend, send a code by text (friend null), or post it on Explore for anyone ({ findPartner: true }). */
+  async function send(friend: PickedFriend | null, options: { findPartner?: boolean } = {}) {
+    const findPartner = !friend && !!options.findPartner;
     if (sending) return;
     setSending(true);
     setError('');
     setWaitingCode(null);
     try {
-      const duel = await data.createDuel({ hobbyId: hobby.id, minutes, goal, friendId: friend?.id ?? null });
-      if (!friend) {
+      const duel = await data.createDuel({
+        hobbyId: hobby.id,
+        customHobby: hobby.id === 'custom' ? customHobby : null,
+        minutes,
+        goal,
+        frequency,
+        timesPerWeek,
+        verification,
+        mode,
+        unit,
+        target,
+        friendId: friend?.id ?? null,
+        lengthDays,
+        findPartner,
+        stake: mode === 'compete' ? stake : 0,
+      });
+      if (!friend && !findPartner) {
         const full = `${message}\nOpen Dual and enter the code ${duel.inviteCode}`;
         if (Platform.OS === 'web') {
           // Browser: the Web Share API opens the share sheet (iOS Safari, Android Chrome). Without it the text is copied.

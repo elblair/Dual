@@ -1,4 +1,4 @@
-import type { AuthInput, CreateDuelInput, Duel, Groups, Me, RegisterInput, Stats, UserHit } from './types';
+import type { AuthInput, CreateDuelInput, Duel, Explore, Groups, Habit, HabitDetail, Me, Message, Photo, Profile, ProfileInput, ProposalChange, RegisterInput, Shop, Stats, UserHit, Verification } from './types';
 
 /**
  * The one interface the app talks to. `apiSource` (FastAPI + Neon) is the real thing; `mockSource` is an explicit
@@ -27,8 +27,15 @@ export interface DataSource {
   /** Email a new code (the old one stops working). */
   resendCode(): Promise<void>;
 
+  /** Edit profile (bio, interests, avatar, city). Resolves with the updated me. */
+  updateProfile(input: ProfileInput): Promise<Me>;
+  /** Delete my account and sign out. Friends keep their duels with me, shown as "Deleted user"; active duels end as my forfeit. */
+  deleteAccount(): Promise<void>;
+
   /** Find real accounts to challenge, by name or the start of their email. */
   searchUsers(query: string): Promise<UserHit[]>;
+  /** Explore: people you may know, trending hobbies and live duals of other people. */
+  getExplore(): Promise<Explore>;
 
   /** My duels, including invites I received. An empty list when there is no session. */
   listDuels(): Promise<Duel[]>;
@@ -37,11 +44,30 @@ export interface DataSource {
   getDuelByCode(code: string): Promise<Duel>;
   /** Start a duel. It stays pending until the other person accepts. */
   createDuel(input: CreateDuelInput): Promise<Duel>;
-  acceptDuel(id: string): Promise<Duel>;
+  /** Accept a pending duel with its current verification method (the invited friend, or the creator after a suggestion).
+   *  The invited friend can match the creator's bet (`stake`); 0 calls it off for both. */
+  acceptDuel(id: string, stake?: number): Promise<Duel>;
+  /** Suggest a different verification method instead of accepting; the other side then accepts it or suggests another. */
+  suggestVerification(id: string, verification: Verification): Promise<Duel>;
   /** Delete a pending invite I created (before anyone accepted it). */
   cancelInvite(id: string): Promise<void>;
 
-  checkIn(id: string): Promise<Duel>;
+  /** Check in. A number duel needs `amount` (logging again the same day adds to it); a yes/no duel sends none. */
+  checkIn(id: string, amount?: number): Promise<Duel>;
+  /** Check in with a photo (photo duels). `image` is base64 JPEG/PNG/WebP, already shrunk by the app. Number duels send
+   *  the amount with it (one photo a day). */
+  checkInPhoto(id: string, image: string, amount?: number): Promise<Duel>;
+  /** Decline the friend's photo check-in waiting for me: it is removed and they can retake it today. */
+  declineFriend(id: string): Promise<Duel>;
+  /** The photo of a check-in on a day: mine or my friend's. */
+  getPhoto(id: string, day: number, who: 'me' | 'them'): Promise<Photo>;
+  /** Chat in a duel, and suggestions to change it. Each resolves with all the messages. */
+  getMessages(id: string): Promise<Message[]>;
+  sendMessage(id: string, text: string): Promise<Message[]>;
+  propose(id: string, change: ProposalChange, value: number): Promise<Message[]>;
+  answerProposal(id: string, messageId: string, accept: boolean): Promise<Message[]>;
+  /** Someone's public profile and our head to head. */
+  getProfile(userId: string): Promise<Profile>;
   /** Optional: set the minutes and a note on MY check-in for today (the one-tap check-in stays the default). */
   addCheckInDetails(id: string, input: { minutes: number; note: string }): Promise<Duel>;
   /** Confirm the friend's pending check-in ("OK" on Today). */
@@ -57,4 +83,18 @@ export interface DataSource {
   getStats(): Promise<Stats>;
   /** Groups tab: people I have dueled and a wins leaderboard. */
   getGroups(): Promise<Groups>;
+
+  /** The avatar shop: my coins, my rank and the pieces for sale. */
+  getShop(): Promise<Shop>;
+  /** Buy a piece with coins (needs its rank). Resolves with the shop after the purchase. */
+  buyItem(id: string): Promise<Shop>;
+
+  /** Community habits on Explore: mine first, then the ones that suit my interests. */
+  getHabits(): Promise<Habit[]>;
+  /** One habit with its full leaderboard. */
+  getHabit(id: string): Promise<HabitDetail>;
+  joinHabit(id: string): Promise<HabitDetail>;
+  leaveHabit(id: string): Promise<HabitDetail>;
+  /** Check in today (my local date). */
+  habitCheckIn(id: string): Promise<HabitDetail>;
 }

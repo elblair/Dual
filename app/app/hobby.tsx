@@ -1,9 +1,10 @@
-import { Pressable, View } from 'react-native';
+import { useState } from 'react';
+import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Avatar, BackButton, Button, GoalCard, HobbyTile, Logo, Screen, Text } from '@/components';
-import { useMe } from '@/data';
-import { defaultGoal, HOBBIES, minutesFromText } from '@/data/catalog';
-import { hobbyIconRotation, hobbyIcons } from '@/lib/hobbyIcons';
+import { Avatar, BackButton, BetPicker, Button, CategoryPicker, DurationPicker, FrequencyPicker, GoalCard, Logo, MetricInput, ModePicker, Screen, SetupSection, TemplatePicker, Text, VerificationPicker } from '@/components';
+import { useMe, useShop } from '@/data';
+import { CUSTOM_HOBBY_ID, DEFAULT_HOBBY_ID, defaultGoal, MINUTE_OPTIONS, minutesFromText, type ChallengeTemplate } from '@/data/catalog';
+import { numberGoal } from '@/lib/duel';
 import { useChallenge } from '@/lib/useChallenge';
 import { useOnboarding } from '@/state/onboarding';
 import { useTheme } from '@/theme';
@@ -17,12 +18,25 @@ import { useTheme } from '@/theme';
 export default function HobbyScreen() {
   const t = useTheme();
   const router = useRouter();
-  const { hobby, setHobbyId, minutes, setMinutes, goal, setGoal } = useOnboarding();
+  const {
+    hobby, setHobbyId, customHobby, setCustomHobby,
+    minutes, setMinutes, goal, setGoal,
+    frequency, setFrequency, timesPerWeek, setTimesPerWeek,
+    unit, setUnit, target, setTarget,
+    lengthDays, setLengthDays, stake, setStake,
+    verification, setVerification,
+    mode, setMode,
+  } = useOnboarding();
+  const { data: shop } = useShop();
   const { data: me, loading } = useMe();
-  const { friendId, friendName, via } = useLocalSearchParams<{ friendId?: string; friendName?: string; via?: string }>();
+  const { friendId, friendName, friendLook, via } = useLocalSearchParams<{ friendId?: string; friendName?: string; friendLook?: string; via?: string }>();
   const { send, sending, error, waitingCode } = useChallenge();
   const chosen = friendId && friendName ? { id: friendId, name: friendName } : null;
-  const direct = !!chosen || via === 'text';
+  const partner = via === 'partner';
+  const direct = !!chosen || via === 'text' || partner;
+  const isCustom = hobby.id === CUSTOM_HOBBY_ID;
+  // The template the settings came from (SCRUM-46); null = from scratch. Every field stays editable either way.
+  const [templateId, setTemplateId] = useState<string | null>(null);
 
   // Nobody gets here without an account: the first screen is sign up / log in.
   if (!me) return loading ? null : <Redirect href="/welcome" />;
@@ -31,57 +45,113 @@ export default function HobbyScreen() {
     router.push('/friend');
   }
 
-  const rows = [HOBBIES.slice(0, 3), HOBBIES.slice(3, 6), HOBBIES.slice(6, 9)];
+  const countWhat = unit?.trim() || null;
+  const displayGoal = goal ?? (countWhat ? numberGoal(countWhat, target, mode) : defaultGoal(hobby.id, minutes, customHobby ?? undefined, frequency, timesPerWeek));
+  // "Track a number" needs to say what is counted before the invite can go.
+  const numberMissing = unit !== null && !countWhat;
+
+  /** Fill in every setting from a template (the hobby first: picking a hobby clears a written goal). */
+  function applyTemplate(tpl: ChallengeTemplate) {
+    setHobbyId(tpl.hobbyId);
+    setGoal(tpl.goal);
+    setMinutes(tpl.minutes);
+    setFrequency(tpl.frequency);
+    setTimesPerWeek(tpl.timesPerWeek);
+    setLengthDays(tpl.lengthDays);
+    setMode(tpl.mode);
+    setVerification(tpl.verification);
+    setUnit(tpl.unit);
+    setTarget(tpl.target);
+    setTemplateId(tpl.id);
+  }
+
+  /** Back to the defaults (the friend already picked stays). */
+  function fromScratch() {
+    setHobbyId(DEFAULT_HOBBY_ID);
+    setGoal(null);
+    setMinutes(MINUTE_OPTIONS[2]);
+    setFrequency('daily');
+    setTimesPerWeek(null);
+    setLengthDays(7);
+    setMode('compete');
+    setVerification('mutual');
+    setUnit(null);
+    setTarget(null);
+    setTemplateId(null);
+  }
 
   return (
     <Screen scroll gap="loose">
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        {direct ? <BackButton /> : <Logo size="lg" />}
+        <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/today'))} />
+        {direct ? null : <Logo size="lg" />}
       </View>
 
       <Text variant="eyebrow" color="orangeDark">
         {direct ? 'STEP 2 OF 2' : 'STEP 1 OF 2'}
       </Text>
-      <Text variant="title">What do you want to get better at?</Text>
+      <Text variant="title">Set up your duel</Text>
       {direct ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
-          {chosen ? <Avatar name={chosen.name} tone="opponent" size="xs" /> : null}
+          {chosen ? <Avatar name={chosen.name} tone="opponent" size="xs" look={friendLook ?? null} /> : null}
           <Text variant="bodyStrong" color="muted">
-            {chosen ? `vs ${chosen.name}` : 'vs a friend you’ll invite by text'}
+            {chosen ? `vs ${chosen.name}` : partner ? 'vs anyone on Dual who accepts it on Explore' : 'vs a friend you’ll invite by text'}
           </Text>
         </View>
       ) : null}
 
-      <View style={{ gap: t.spacing.md }}>
-        {rows.map((row, i) => (
-          <View key={i} style={{ flexDirection: 'row', gap: t.spacing.md }}>
-            {row.map((h) => (
-              <HobbyTile
-                key={h.id}
-                label={h.label}
-                icon={hobbyIcons[h.id]}
-                iconRotation={hobbyIconRotation[h.id]}
-                selected={h.id === hobby.id}
-                onPress={() => setHobbyId(h.id)}
-              />
-            ))}
-          </View>
-        ))}
-      </View>
+      <TemplatePicker value={templateId} onPick={applyTemplate} onScratch={fromScratch} />
 
-      <GoalCard
-        goal={goal ?? defaultGoal(hobby.id, minutes)}
-        custom={goal !== null}
-        minutes={minutes}
-        onMinutes={setMinutes}
-        onSave={(text) => {
-          // A number of minutes written in the text becomes the minutes logged per check-in.
-          const m = minutesFromText(text) ?? minutes;
-          setMinutes(m);
-          setGoal(text === defaultGoal(hobby.id, m) ? null : text);
-        }}
-        onReset={() => setGoal(null)}
-      />
+      <SetupSection n={1} title="Pick a hobby" hint="Anything you want to show up for. Can’t find it? Make your own.">
+        <CategoryPicker
+          value={[hobby.id]}
+          onChange={(ids) => setHobbyId(ids[0])}
+          showCustom
+          customName={customHobby ?? ''}
+          onCustomName={setCustomHobby}
+        />
+      </SetupSection>
+
+      <SetupSection n={2} title="Compete or together" hint="Race each other for the win, or team up on the same goal.">
+        <ModePicker value={mode} onChange={setMode} />
+      </SetupSection>
+
+      <SetupSection n={3} title="Your goal" hint="What counts as a check-in. Add a number to track if you like.">
+        <GoalCard
+          goal={displayGoal}
+          custom={goal !== null}
+          minutes={minutes}
+          lengthDays={lengthDays}
+          onMinutes={setMinutes}
+          onSave={(text) => {
+            // A number of minutes written in the text becomes the minutes logged per check-in.
+            const m = minutesFromText(text) ?? minutes;
+            setMinutes(m);
+            setGoal(text === defaultGoal(hobby.id, m, customHobby ?? undefined, frequency, timesPerWeek) ? null : text);
+          }}
+          onReset={() => setGoal(null)}
+        />
+        <MetricInput unit={unit} target={target} mode={mode} onUnit={setUnit} onTarget={setTarget} />
+      </SetupSection>
+
+      <SetupSection n={4} title="How often, how long" hint={mode === 'together' ? 'You both aim to finish every check-in.' : 'Whoever checks in more over the duel wins.'}>
+        <FrequencyPicker
+          frequency={frequency}
+          timesPerWeek={timesPerWeek}
+          onChange={(f, n) => { setFrequency(f); setTimesPerWeek(n); }}
+        />
+        <DurationPicker value={lengthDays} onChange={setLengthDays} />
+      </SetupSection>
+
+      <SetupSection n={5} title="How you’ll keep each other honest" hint="Both of you play by the same rule.">
+        <VerificationPicker value={verification} onChange={setVerification} label="Your partner sees it before they accept, and can suggest another." />
+      </SetupSection>
+
+      {mode === 'compete' && shop && shop.rates.stakes.length > 1 ? (
+        <SetupSection n={6} title="Bet on yourself (optional)" hint="Your partner has to match your bet when they accept, or the bet is off for both of you.">
+          <BetPicker value={stake} onChange={setStake} coins={shop.coins} amounts={shop.rates.stakes} />
+        </SetupSection>
+      ) : null}
 
       <View style={{ flex: 1 }} />
 
@@ -95,8 +165,15 @@ export default function HobbyScreen() {
           Not sent yet. Your invite code is {waitingCode}: tap Send by text to share it again.
         </Text>
       ) : null}
-      {direct ? (
-        <Button label={chosen ? `Invite ${chosen.name}` : 'Send by text'} disabled={sending} onPress={() => send(chosen)} />
+
+      {(isCustom && !customHobby?.trim()) || numberMissing ? (
+        <Button label={direct ? (chosen ? `Invite ${chosen.name}` : partner ? 'Post it on Explore' : 'Send by text') : 'Next: pick a friend'} disabled />
+      ) : direct ? (
+        <Button
+          label={chosen ? `Invite ${chosen.name}` : partner ? 'Post it on Explore' : 'Send by text'}
+          disabled={sending}
+          onPress={() => send(chosen, { findPartner: partner })}
+        />
       ) : (
         <Button label="Next: pick a friend" onPress={next} />
       )}

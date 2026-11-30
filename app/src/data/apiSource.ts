@@ -1,6 +1,7 @@
 import { storage } from '@/lib/storage';
+import { localDay } from '@/lib/dates';
 import type { DataSource } from './source';
-import type { Duel, Groups, Me, Stats, UserHit } from './types';
+import type { Duel, Explore, Groups, Habit, HabitDetail, Me, Message, Photo, Profile, Shop, Stats, UserHit } from './types';
 
 const TOKEN_KEY = 'dual.token';
 /** Generous on purpose: the free Render tier takes about a minute to wake up after being idle. */
@@ -32,7 +33,7 @@ export function createApiSource(baseUrl: string): DataSource {
   }
 
   /** One place for every network call, so errors are friendly and sessions expire cleanly. */
-  async function request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  async function request<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
     if (!root) throw new Error(notConfigured);
     await ready;
     const headers: Record<string, string> = { Accept: 'application/json' };
@@ -72,7 +73,7 @@ export function createApiSource(baseUrl: string): DataSource {
   }
 
   /** Run a mutation, then tell every screen to refetch. */
-  async function mutate<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  async function mutate<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
     const result = await request<T>(method, path, body);
     notify();
     return result;
@@ -135,7 +136,15 @@ export function createApiSource(baseUrl: string): DataSource {
       notify();
     },
 
+    updateProfile: (input) => mutate<Me>('PATCH', '/me', input),
+    async deleteAccount() {
+      await request<null>('DELETE', '/me');
+      await setToken(null);
+      notify();
+    },
+
     searchUsers: (query) => request<UserHit[]>('GET', `/users/search?q=${encodeURIComponent(query.trim())}`),
+    getExplore: () => request<Explore>('GET', '/explore'),
 
     async listDuels() {
       await ready;
@@ -145,12 +154,21 @@ export function createApiSource(baseUrl: string): DataSource {
     getDuel: (id) => request<Duel>('GET', `/duels/${encodeURIComponent(id)}`),
     getDuelByCode: (code) => request<Duel>('GET', `/duels/by-code/${encodeURIComponent(code.trim())}`),
     createDuel: (input) => mutate<Duel>('POST', '/duels', input),
-    acceptDuel: (id) => duelPost(id, 'accept'),
+    acceptDuel: (id, stake = 0) => duelPost(id, 'accept', { stake }),
+    suggestVerification: (id, verification) => duelPost(id, 'suggest', { verification }),
     async cancelInvite(id) {
       await mutate<null>('DELETE', `/duels/${encodeURIComponent(id)}`);
     },
 
-    checkIn: (id) => duelPost(id, 'checkin'),
+    checkIn: (id, amount) => duelPost(id, 'checkin', amount != null ? { amount } : {}),
+    checkInPhoto: (id, image, amount) => duelPost(id, 'checkin/photo', amount != null ? { image, amount } : { image }),
+    declineFriend: (id) => duelPost(id, 'decline'),
+    getPhoto: (id, day, who) => request<Photo>('GET', `/duels/${encodeURIComponent(id)}/photo/${day}?who=${who}`),
+    getMessages: (id) => request<Message[]>('GET', `/duels/${encodeURIComponent(id)}/messages`),
+    sendMessage: (id, text) => request<Message[]>('POST', `/duels/${encodeURIComponent(id)}/messages`, { text }),
+    propose: (id, change, value) => mutate<Message[]>('POST', `/duels/${encodeURIComponent(id)}/proposals`, { change, value }),
+    answerProposal: (id, messageId, accept) => mutate<Message[]>('POST', `/duels/${encodeURIComponent(id)}/proposals/${encodeURIComponent(messageId)}/${accept ? 'accept' : 'decline'}`),
+    getProfile: (userId) => request<Profile>('GET', `/users/${encodeURIComponent(userId)}/profile`),
     addCheckInDetails: (id, { minutes, note }) => duelPost(id, 'checkin/details', { minutes, note }),
     confirmFriend: (id) => duelPost(id, 'confirm'),
     restDay: (id) => duelPost(id, 'rest'),
@@ -161,5 +179,12 @@ export function createApiSource(baseUrl: string): DataSource {
 
     getStats: () => request<Stats>('GET', '/me/stats'),
     getGroups: () => request<Groups>('GET', '/groups'),
+    getShop: () => request<Shop>('GET', '/shop'),
+    buyItem: (id) => mutate<Shop>('POST', `/shop/${encodeURIComponent(id)}/buy`),
+    getHabits: () => request<Habit[]>('GET', `/habits?today=${localDay()}`),
+    getHabit: (id) => request<HabitDetail>('GET', `/habits/${encodeURIComponent(id)}?today=${localDay()}`),
+    joinHabit: (id) => mutate<HabitDetail>('POST', `/habits/${encodeURIComponent(id)}/join?today=${localDay()}`),
+    leaveHabit: (id) => mutate<HabitDetail>('POST', `/habits/${encodeURIComponent(id)}/leave?today=${localDay()}`),
+    habitCheckIn: (id) => mutate<HabitDetail>('POST', `/habits/${encodeURIComponent(id)}/checkin`, { day: localDay() }),
   };
 }

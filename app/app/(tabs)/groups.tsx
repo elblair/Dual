@@ -55,10 +55,15 @@ export default function GroupsScreen() {
             <Text variant="small" color="muted" style={{ fontFamily: t.fonts.bold }}>
               {i + 1}
             </Text>
-            <Avatar name={r.name} tone={r.tone} size="sm" />
-            <Text variant="label" style={{ flex: 1 }}>
-              {r.isYou ? 'You' : r.name}
-            </Text>
+            <Avatar name={r.name} tone={r.tone} size="sm" look={r.avatar} />
+            <View style={{ flex: 1 }}>
+              <Text variant="label">{r.isYou ? 'You' : r.name}</Text>
+              {r.title ? (
+                <Text variant="caption" color="muted">
+                  {r.title}
+                </Text>
+              ) : null}
+            </View>
             <Text variant="smallStrong">
               {r.wins} {r.wins === 1 ? 'win' : 'wins'}
             </Text>
@@ -81,9 +86,14 @@ export default function GroupsScreen() {
       ) : null}
       {data.rivals.map((r) => (
         <Card key={r.person.id} variant="outline" style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg, borderRadius: t.radii.lg }}>
-          <Avatar name={r.person.name} tone="opponent" size="md" />
+          <Avatar name={r.person.name} tone="opponent" size="md" look={r.person.avatar} />
           <View style={{ flex: 1, gap: 1 }}>
             <Text variant="label">{r.person.name}</Text>
+            {r.person.title ? (
+              <Text variant="caption" color="link">
+                {r.person.title}
+              </Text>
+            ) : null}
             {r.level ? (
               <Text variant="captionStrong" color="orangeDark">
                 {r.level}
@@ -94,7 +104,7 @@ export default function GroupsScreen() {
               {r.ties > 0 ? ` (${r.ties} ${r.ties === 1 ? 'tie' : 'ties'})` : ''}
               {r.active > 0 ? ` · ${r.active} live` : ''}
             </Text>
-            {r.nextLevel && r.duelsToNextLevel ? (
+            {r.nextLevel && r.duelsToNextLevel && !r.person.deleted ? (
               <Text variant="caption" color="muted">
                 {r.duelsToNextLevel} more finished {r.duelsToNextLevel === 1 ? 'duel' : 'duels'} to {r.nextLevel}
               </Text>

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowRight, MessageSquare, Send } from 'lucide-react-native';
+import { ArrowRight, Globe, MessageSquare, Send } from 'lucide-react-native';
 import { BackButton, Button, Card, ContactRow, Logo, Screen, Text, TextField } from '@/components';
 import { useData, useGroups, useMe, type UserHit } from '@/data';
+import { minutesPace } from '@/data/catalog';
 import { useChallenge } from '@/lib/useChallenge';
 import { useOnboarding } from '@/state/onboarding';
 import { useTheme } from '@/theme';
@@ -22,7 +23,7 @@ export default function FriendScreen() {
   const data = useData();
   const { data: me, loading: meLoading } = useMe();
   const { data: groups } = useGroups();
-  const { hobby, minutes, friend, setFriend } = useOnboarding();
+  const { hobby, customHobby, minutes, frequency, timesPerWeek, unit, friend, setFriend } = useOnboarding();
   const { first } = useLocalSearchParams<{ first?: string }>();
   const friendFirst = first === '1';
   const { send, sending, error, message, waitingCode } = useChallenge();
@@ -39,7 +40,7 @@ export default function FriendScreen() {
     if (friendFirst) setFriend(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [friendFirst]);
-  const recent = groups?.rivals ?? [];
+  const recent = (groups?.rivals ?? []).filter((r) => !r.person.deleted); // a deleted account can't be challenged
 
   useEffect(() => {
     if (q.length < 2) {
@@ -85,6 +86,7 @@ export default function FriendScreen() {
           <ContactRow
             key={h.id}
             name={h.name}
+            look={h.avatar}
             subtitle={h.level ? `${h.level} · ${h.emailHint}` : h.emailHint}
             tone="opponent"
             selected={friend?.id === h.id}
@@ -115,6 +117,7 @@ export default function FriendScreen() {
               <ContactRow
                 key={r.person.id}
                 name={r.person.name}
+                look={r.person.avatar}
                 subtitle={`${r.level ? `${r.level} · ` : ''}${r.duels} ${r.duels === 1 ? 'duel' : 'duels'} together`}
                 tone="opponent"
                 selected={friend?.id === r.person.id}
@@ -136,7 +139,7 @@ export default function FriendScreen() {
           <Text variant="small" color="muted">
             {friendFirst
               ? `Next you pick a hobby. ${friend.name} will see your challenge under Pending invites on Today, and can accept it there.`
-              : `${friend.name} will see your ${hobby.label.toLowerCase()} challenge (${minutes} min a day) under Pending invites on Today, and can accept it there.`}
+              : `${friend.name} will see your ${(customHobby ?? hobby.label).toLowerCase()} challenge (${unit?.trim() ? `most ${unit.trim()}` : minutesPace(minutes, frequency, timesPerWeek)}) under Pending invites on Today, and can accept it there.`}
           </Text>
         </Card>
       ) : friendFirst ? (
@@ -195,6 +198,20 @@ export default function FriendScreen() {
           Not sent yet. Your invite code is {waitingCode}: tap Send by text to share it again.
         </Text>
       ) : null}
+      {friend ? null : (
+        <View style={{ gap: t.spacing.sm }}>
+          <Text variant="caption" color="muted" align="center">
+            No one in mind? Post it on Explore and anyone on Dual can accept.
+          </Text>
+          <Button
+            label="Search for a partner"
+            icon={Globe}
+            variant="outline"
+            disabled={sending}
+            onPress={() => (friendFirst ? router.push({ pathname: '/hobby', params: { via: 'partner' } }) : send(null, { findPartner: true }))}
+          />
+        </View>
+      )}
       {friendFirst ? (
         <Button
           label={friend ? 'Next: pick a hobby' : 'Send by text'}

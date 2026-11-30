@@ -1,13 +1,13 @@
 import { Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Calendar, Check, Clock, Flame, Hourglass, Pause, Users } from 'lucide-react-native';
-import { Avatar, BackButton, Button, Card, CancelInvite, Dots, ErrorBanner, ErrorView, LoadingView, Screen, Text } from '@/components';
+import { Calendar, Check, Clock, Coins, Flame, HeartHandshake, Hourglass, MessageCircle, Pause, Trophy, Users } from 'lucide-react-native';
+import { Avatar, BackButton, Button, Card, CancelInvite, Dots, ErrorBanner, ErrorView, LoadingView, Screen, Text, TotalBar } from '@/components';
+import { MODES } from '@/data/catalog';
 import { useData, useDuel, useMe } from '@/data';
-import { hobbyById } from '@/data/catalog';
 import { shortDate, whenLabel } from '@/lib/dates';
 import { resultHref } from '@/lib/routes';
 import { hobbyIcons } from '@/lib/hobbyIcons';
-import { friendName, goalText, lastDayName, leadLabel, myDayStates, pendingInviteLabel, myScore, theirDayStates, theirScore, weekdayLetters } from '@/lib/duel';
+import { friendName, goalText, hobbyLabel, howCheckInsWork, lastDayName, leadLabel, loggedText, countsSlots, myDayStates, pendingInviteLabel, scoreText, scoringText, theirDayStates, totalRows, weekdayLetters } from '@/lib/duel';
 import { useRefresh } from '@/lib/useRefresh';
 import { useTheme } from '@/theme';
 
@@ -36,8 +36,7 @@ export default function DuelScreen() {
     );
   }
 
-  const hobby = hobbyById(duel.hobbyId);
-  const HobbyIcon = hobbyIcons[duel.hobbyId];
+  const HobbyIcon = hobbyIcons[duel.hobbyId] ?? hobbyIcons['custom'];
   const dayNumber = Math.min(duel.today + 1, duel.lengthDays);
   const openBreak = (pick: 'rest' | 'pause' | 'forfeit') => router.push({ pathname: '/break/[id]', params: { id: duel.id, pick } });
   const letters = weekdayLetters(duel.startedAt, duel.lengthDays);
@@ -47,16 +46,30 @@ export default function DuelScreen() {
     {
       icon: Users,
       label: 'How check-ins work',
-      value: `${friendName(duel)} confirms yours, you confirm theirs. A day counts for you once they confirm it.`,
+      value: howCheckInsWork(duel),
     },
   ];
+  const scoring = scoringText(duel);
+  if (scoring) {
+    info.splice(1, 0, {
+      icon: duel.mode === 'together' ? HeartHandshake : Trophy,
+      label: MODES[duel.mode].label,
+      value: duel.unit ? `${scoring}. Log as often as you like: it adds up.` : `${scoring}. ${MODES[duel.mode].detail}`,
+    });
+  }
 
   return (
     <Screen scroll gap="loose" refresh={{ refreshing, onRefresh }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <BackButton />
-        <Text variant="headerTitle">{hobby.label}</Text>
-        <View style={{ width: t.sizes.backButton }} />
+        <Text variant="headerTitle">{hobbyLabel(duel)}</Text>
+        {duel.opponent && duel.status !== 'pending' ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Chat with ${friendName(duel)}`} onPress={() => router.push(`/chat/${duel.id}`)} style={{ width: t.sizes.backButton, height: t.sizes.backButton, borderRadius: t.radii.pill, backgroundColor: t.colors.surfaceStrong, alignItems: 'center', justifyContent: 'center' }}>
+            <MessageCircle size={t.sizes.icon.md} color={t.colors.ink} strokeWidth={2} />
+          </Pressable>
+        ) : (
+          <View style={{ width: t.sizes.backButton }} />
+        )}
       </View>
 
       {duelError ? <ErrorBanner message={`${duelError.message} Pull down to try again.`} /> : null}
@@ -72,38 +85,51 @@ export default function DuelScreen() {
         }}
       >
         <Text variant="eyebrow" color="muted">
-          {duel.status === 'finished' ? 'Finished' : duel.status === 'pending' ? pendingInviteLabel(duel) : `Day ${dayNumber} of ${duel.lengthDays}`} · Friendly
+          {duel.status === 'finished' ? 'Finished' : duel.status === 'pending' ? pendingInviteLabel(duel) : `Day ${dayNumber} of ${duel.lengthDays}`} · {duel.mode === 'together' ? 'Together' : 'Friendly'}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.gutter }}>
           <View style={{ alignItems: 'center', gap: t.spacing.s6 }}>
-            <Avatar name={me.name} tone="you" size="lg" ring="orange" />
+            <Avatar name={me.name} tone="you" size="lg" ring="orange" look={me.avatar} />
             <Text variant="smallStrong">You</Text>
           </View>
-          <Text variant="score">
-            {myScore(duel)} – {theirScore(duel)}
+          {/* Totals can be long ("120.5 – 98"): a smaller size so the score stays on one line between the avatars. */}
+          <Text variant={scoreText(duel).length > 5 ? 'display' : 'score'} numberOfLines={1} style={{ flexShrink: 1 }}>
+            {scoreText(duel)}
           </Text>
           <View style={{ alignItems: 'center', gap: t.spacing.s6 }}>
             {duel.opponent ? (
-              <Avatar name={friendName(duel)} tone="opponent" size="lg" />
+              <Pressable accessibilityRole="button" accessibilityLabel={`${friendName(duel)}’s profile`} onPress={() => router.push(`/person/${duel.opponent!.id}`)}>
+                <Avatar name={friendName(duel)} tone="opponent" size="lg" look={duel.opponent?.avatar} />
+              </Pressable>
             ) : (
               <Avatar name="Your friend has not joined yet" icon={Hourglass} tone="neutral" size="lg" />
             )}
             <Text variant="smallStrong">{duel.opponent ? friendName(duel) : 'Not joined yet'}</Text>
           </View>
         </View>
-        <View style={{ alignItems: 'center', gap: t.spacing.sm }}>
+        <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: t.spacing.sm }}>
           <Dots days={myDayStates(duel)} tone="you" size="lg" />
           <Dots days={theirDayStates(duel)} tone="opponent" size="lg" />
-          <View style={{ flexDirection: 'row', gap: t.sizes.dotGap }}>
-            {letters.map((letter, i) => (
-              <View key={i} style={{ width: t.sizes.dot.lg, alignItems: 'center' }}>
-                <Text variant="tiny" color="muted">
-                  {letter}
-                </Text>
-              </View>
+          {/* Weekday letters line up under one row of daily dots, so only for a duel of a week or less. */}
+          {countsSlots(duel) || duel.lengthDays > 7 ? null : (
+            <View style={{ flexDirection: 'row', gap: t.sizes.dotGap }}>
+              {letters.map((letter, i) => (
+                <View key={i} style={{ width: t.sizes.dot.lg, alignItems: 'center' }}>
+                  <Text variant="tiny" color="muted">
+                    {letter}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+        {duel.unit && duel.status !== 'pending' ? (
+          <View style={{ alignSelf: 'stretch', gap: t.spacing.md }}>
+            {totalRows(duel).map(({ key, ...row }) => (
+              <TotalBar key={key} {...row} />
             ))}
           </View>
-        </View>
+        ) : null}
         {duel.status !== 'pending' ? (
           <View
             style={{
@@ -119,6 +145,14 @@ export default function DuelScreen() {
             <Flame size={t.sizes.icon.xs} color={t.colors.orangeDark} strokeWidth={2} />
             <Text variant="captionStrong" color="orangeDark">
               {leadLabel(duel)}
+            </Text>
+          </View>
+        ) : null}
+        {duel.myStake > 0 || duel.theirStake > 0 ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.s6, paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.s6, borderRadius: t.radii.pill, backgroundColor: t.colors.coinTint }}>
+            <Coins size={t.sizes.icon.xs} color={t.colors.coin} strokeWidth={2.2} />
+            <Text variant="captionStrong" style={{ color: t.colors.coin }}>
+              {[duel.myStake > 0 ? `You bet ${duel.myStake}` : null, duel.theirStake > 0 ? `${friendName(duel)} bet ${duel.theirStake}` : null].filter(Boolean).join(' · ')}
             </Text>
           </View>
         ) : null}
@@ -172,10 +206,10 @@ export default function DuelScreen() {
                   : 'waiting for you to confirm';
               return (
                 <View key={`${a.who}-${a.dayIndex}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}>
-                  <Avatar name={mine ? me.name : friendName(duel)} tone={mine ? 'you' : 'opponent'} size="md" />
+                  <Avatar name={mine ? me.name : friendName(duel)} tone={mine ? 'you' : 'opponent'} size="md" look={mine ? me.avatar : duel.opponent?.avatar} />
                   <View style={{ flex: 1, gap: t.spacing.hairline }}>
                     <Text variant="bodyStrong">
-                      {name} · {a.minutes} min
+                      {name} · {loggedText(duel, a)}
                     </Text>
                     <Text variant="caption" color="muted">
                       {whenLabel(a.createdAt)} · {status}
@@ -227,7 +261,9 @@ export default function DuelScreen() {
             {[
               { key: 'rest' as const, icon: Calendar, label: `Rest day · ${duel.restLeft} left` },
               { key: 'pause' as const, icon: Pause, label: 'Pause 1 week' },
-            ].map(({ key, icon: Icon, label }) => (
+            ]
+              .filter((o) => o.key !== 'rest' || !countsSlots(duel)) // days off are part of the plan in these duels
+              .map(({ key, icon: Icon, label }) => (
               <Pressable
                 key={key}
                 accessibilityRole="button"
@@ -260,6 +296,9 @@ export default function DuelScreen() {
       <View style={{ flex: 1 }} />
 
       {/* The result exists only once the duel has really ended. */}
+      {duel.opponent && (duel.status === 'active' || duel.status === 'paused') ? (
+        <Button label={`Chat with ${friendName(duel)} · suggest a change`} variant="soft" icon={MessageCircle} onPress={() => router.push(`/chat/${duel.id}`)} />
+      ) : null}
       {duel.status === 'finished' ? <Button label="See the result" variant="soft" onPress={() => router.push(resultHref(duel.id))} /> : null}
     </Screen>
   );

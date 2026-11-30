@@ -74,7 +74,7 @@ export default function BreakScreen() {
         <Text variant="subheading">Need a break?</Text>
       </View>
 
-      <Avatar name={me.name} tone="you" size="hero" />
+      <Avatar name={me.name} tone="you" size="hero" look={me.avatar} />
 
       <Text variant="body" color="muted" align="center">
         Life happens. Pick what fits, and your progress stays safe.

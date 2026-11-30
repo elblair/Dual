@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
-import { Hourglass, Share2 } from 'lucide-react-native';
-import { Avatar, Button, Card, CancelInvite, ErrorView, LoadingView, Pill, Screen, Text } from '@/components';
+import { Globe, Hourglass, Share2 } from 'lucide-react-native';
+import { Avatar, Button, CancelInvite, Card, ErrorView, LoadingView, Pill, Pulse, Screen, Text, VerificationAnswer } from '@/components';
 import { useData, useDuel, useMe } from '@/data';
-import { DUEL_DAYS, hobbyById } from '@/data/catalog';
-import { goalText, pendingInviteLabel } from '@/lib/duel';
+import { DUEL_DAYS, MODES, VERIFICATIONS } from '@/data/catalog';
+import { goalText, hobbyLabel, pendingInviteLabel, scoringText } from '@/lib/duel';
+import { duelHref } from '@/lib/routes';
 import { useTheme } from '@/theme';
 
 /**
@@ -40,13 +41,15 @@ export default function SentScreen() {
   }
 
   const friend = duel.opponent;
-  const hobby = hobbyById(duel.hobbyId);
   const rows: [string, string][] = [
-    ['Hobby', hobby.label],
+    ['Hobby', hobbyLabel(duel)],
     ['Goal', goalText(duel)],
     ['Length', `${duel.lengthDays || DUEL_DAYS} days`],
-    ['Check-ins', 'Friend confirms'],
+    ['Check-ins', VERIFICATIONS[duel.verification].label],
   ];
+  // The mode, so the friend knows what they agree to (Compete has a winner, Together doesn't).
+  const scoring = scoringText(duel);
+  rows.splice(2, 0, ['Mode', scoring ? `${MODES[duel.mode].label} · ${scoring}` : `${MODES[duel.mode].label} · ${MODES[duel.mode].detail}`]);
 
   async function copyCode() {
     if (!duel?.inviteCode) return;
@@ -63,14 +66,16 @@ export default function SentScreen() {
       <View style={{ flex: 1 }} />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.xl }}>
-        <Avatar name={me.name} tone="you" size="xxl" />
+        <Avatar name={me.name} tone="you" size="xxl" look={me.avatar} />
         <Text variant="subheading" color="orange" style={{ fontFamily: t.fonts.bold }}>
-          VS
+          {duel.mode === 'together' ? '&' : 'VS'}
         </Text>
         {friend ? (
-          <Avatar name={friend.name} tone="opponent" size="xxl" />
+          <Avatar name={friend.name} tone="opponent" size="xxl" look={friend.avatar} />
         ) : (
-          <Avatar name="Your friend has not joined yet" icon={Hourglass} tone="neutral" size="xxl" />
+          <Pulse size={t.sizes.avatar.xxl}>
+            <Avatar name={duel.findPartner ? 'Nobody has accepted yet' : 'Your friend has not joined yet'} icon={duel.findPartner ? Globe : Hourglass} tone="neutral" size="xxl" />
+          </Pulse>
         )}
       </View>
       {!friend ? (
@@ -80,15 +85,17 @@ export default function SentScreen() {
       ) : null}
 
       <Text variant="eyebrow" color="orangeDark">
-        CHALLENGE SENT
+        {duel.findPartner ? 'POSTED ON EXPLORE' : 'CHALLENGE SENT'}
       </Text>
       <Text variant="title" align="center">
-        Your dual is on its way
+        {duel.findPartner ? 'Now we find you a partner' : 'Your dual is on its way'}
       </Text>
       <Text variant="subtitle" color="muted" align="center">
         {friend
           ? `${friend.name} will see your invite under Pending invites on Today and can accept it there.`
-          : 'Send your friend the code below. They enter it with “Enter an invite code” on Today.'}
+          : duel.findPartner
+            ? 'Your dual is under “Looking for a partner” on Explore. The first person to accept it is your opponent, and it starts right away. You can still share the code with a friend.'
+            : 'Send your friend the code below. They enter it with “Enter an invite code” on Today.'}
       </Text>
 
       {!friend && duel.inviteCode ? (
@@ -113,6 +120,17 @@ export default function SentScreen() {
           </Card>
         ))}
       </Card>
+
+      {/* The friend suggested a different check-in method: accept it (the duel starts) or suggest another. */}
+      {duel.status === 'pending' && friend && duel.verificationProposedBy === 'them' ? (
+        <Card variant="orangeTint" style={{ alignSelf: 'stretch', gap: t.spacing.md }}>
+          <Text variant="bodyStrong">{`${friend.name} suggests ${VERIFICATIONS[duel.verification].label}`}</Text>
+          <Text variant="small" color="muted">
+            {VERIFICATIONS[duel.verification].detail}
+          </Text>
+          <VerificationAnswer duel={duel} otherName={friend.name} onAccepted={() => router.replace(duelHref(duel.id))} />
+        </Card>
+      ) : null}
 
       <View style={{ flex: 1 }} />
 

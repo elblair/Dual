@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Avatar, BackButton, Button, Card, ErrorView, LoadingView, Screen, Text } from '@/components';
-import { useData, useDuelByCode, useMe } from '@/data';
-import { hobbyById } from '@/data/catalog';
-import { goalText } from '@/lib/duel';
+import { Avatar, BackButton, Card, ErrorView, LoadingView, Screen, Text, VerificationAnswer } from '@/components';
+import { useDuelByCode, useMe, useShop } from '@/data';
+import { MODES, VERIFICATIONS } from '@/data/catalog';
+import { goalText, hobbyLabel, scoringText } from '@/lib/duel';
 import { useOnboarding } from '@/state/onboarding';
 import { useTheme } from '@/theme';
 
@@ -15,13 +15,11 @@ import { useTheme } from '@/theme';
 export default function AcceptScreen() {
   const t = useTheme();
   const router = useRouter();
-  const data = useData();
   const { code } = useLocalSearchParams<{ code?: string }>();
   const { data: duel, error: duelError, loading: duelLoading, refetch } = useDuelByCode(code);
   const { data: me, loading: meLoading } = useMe();
   const { pendingCode, setPendingCode } = useOnboarding();
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { data: shop } = useShop();
 
   // Signed out: sign up or log in first. The code is kept and Accept comes back to it afterwards.
   const signedOut = !meLoading && !me && !!code;
@@ -45,29 +43,18 @@ export default function AcceptScreen() {
     );
   }
 
-  const hobby = hobbyById(duel.hobbyId);
   const challenger = duel.creator;
   const ownInvite = !!me && duel.viewerIsCreator;
   const rows: [string, string][] = [
-    ['Hobby', hobby.label],
+    ['Hobby', hobbyLabel(duel)],
     ['Goal', goalText(duel)],
     ['Length', `${duel.lengthDays} days, starts when you accept`],
-    ['Check-ins', 'One tap · you confirm each other'],
+    ['Check-ins', VERIFICATIONS[duel.verification].label],
+    ...(duel.theirStake > 0 && duel.mode === 'compete' ? ([['Bet', `${duel.theirStake} coins each, if you match it`]] as [string, string][]) : []),
   ];
-
-  async function accept() {
-    if (!duel) return;
-    setBusy(true);
-    setError('');
-    try {
-      await data.acceptDuel(duel.id);
-      router.replace('/today');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
-    } finally {
-      setBusy(false);
-    }
-  }
+  // The mode, so the friend knows what they agree to (Compete has a winner, Together doesn't).
+  const scoring = scoringText(duel);
+  rows.splice(2, 0, ['Mode', scoring ? `${MODES[duel.mode].label} · ${scoring}` : `${MODES[duel.mode].label} · ${MODES[duel.mode].detail}`]);
 
   return (
     <Screen scroll background="surface" contentStyle={{ alignItems: 'center' }}>
@@ -78,15 +65,15 @@ export default function AcceptScreen() {
       <View style={{ flex: 1 }} />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.xl }}>
-        <Avatar name={challenger.name} tone="you" size="xxl" ring="white" />
+        <Avatar name={challenger.name} tone="you" size="xxl" ring="white" look={challenger.avatar} />
         <Text variant="subheading" color="orange" style={{ fontFamily: t.fonts.bold }}>
-          VS
+          {duel.mode === 'together' ? '&' : 'VS'}
         </Text>
-        <Avatar name={me?.name ?? '?'} tone="opponent" size="xxl" ring="white" />
+        <Avatar name={me?.name ?? '?'} tone="opponent" size="xxl" ring="white" look={me?.avatar} />
       </View>
 
       <Text variant="title" align="center">
-        {challenger.name} challenged you
+        {duel.mode === 'together' ? `${challenger.name} invited you to do it together` : `${challenger.name} challenged you`}
       </Text>
 
       <Card variant="white" style={{ alignSelf: 'stretch', paddingHorizontal: 0, paddingVertical: 0, overflow: 'hidden' }}>
@@ -112,6 +99,7 @@ export default function AcceptScreen() {
         ))}
       </Card>
 
+
       <View style={{ flex: 1 }} />
 
       {ownInvite ? (
@@ -119,12 +107,11 @@ export default function AcceptScreen() {
           This is your own invite. Send the code to a friend so they can accept it.
         </Text>
       ) : null}
-      {error ? (
-        <Text variant="caption" color="maroonBright" align="center">
-          {error}
-        </Text>
-      ) : null}
-      <Button label="Accept" onPress={accept} disabled={busy || ownInvite} />
+      {/* Accept the check-in method (and match a bet), or suggest another (it goes back to the challenger). */}
+      <Text variant="small" color="muted" align="center">
+        {VERIFICATIONS[duel.verification].detail}
+      </Text>
+      <VerificationAnswer duel={duel} otherName={challenger.name} disabled={ownInvite} coins={shop?.coins} onAccepted={() => router.replace('/today')} />
     </Screen>
   );
 }
