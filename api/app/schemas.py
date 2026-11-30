@@ -30,6 +30,9 @@ class MeOut(CamelModel):
     city: str | None = None
     # Settings > "Show me on Explore" (people suggestions and the live duals feed).
     show_on_explore: bool = True
+    # The trophy I wear as my title (its id) and the title text shown under my name. None = no title.
+    title_id: str | None = None
+    title: str | None = None
 
 
 class AuthOut(CamelModel):
@@ -45,6 +48,8 @@ class PersonOut(CamelModel):
     deleted: bool = False
     # Their avatar look (None = the initial). Cleared when they delete their account.
     avatar: str | None = None
+    # The title they wear (from a trophy), or None.
+    title: str | None = None
 
 
 class PendingOut(CamelModel):
@@ -141,6 +146,8 @@ class ProfileIn(CamelModel):
     avatar: str | None = Field(default=None, max_length=800)  # logic.AVATAR_MAX
     city: str | None = Field(default=None, max_length=1000)
     show_on_explore: bool | None = None
+    # Wear an earned trophy as my title (its id), or null for none.
+    title_id: str | None = Field(default=None, max_length=32)
 
 
 class VerifyEmailIn(CamelModel):
@@ -292,6 +299,21 @@ class StatsOut(CamelModel):
     progress: float
     rest_days_per_duel: int
     tiers: list["TierOut"]
+    # Every trophy, earned or not, with my progress (rules: app/progression.py TROPHIES).
+    trophies: list["TrophyOut"] = []
+
+
+class TrophyOut(CamelModel):
+    id: str
+    name: str
+    # The title someone wearing it shows ("Perfectionist").
+    title: str
+    # How to earn it ("Win 3 duels in a row").
+    how: str
+    goal: int
+    # Up to goal.
+    progress: int
+    earned: bool
 
 
 class RivalOut(CamelModel):
@@ -314,6 +336,7 @@ class LeaderRowOut(CamelModel):
     wins: int
     is_you: bool
     avatar: str | None = None
+    title: str | None = None
 
 
 class GroupsOut(CamelModel):

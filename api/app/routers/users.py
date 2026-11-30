@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app import logic
+from app import logic, trophies
 from app.db import get_db
 from app.models import User
 from app.schemas import StatsOut, UserHitOut
@@ -18,7 +18,8 @@ def search_users(q: str = Query(default="", max_length=80), user: User = Depends
 
 @router.get("/me/stats", response_model=StatsOut)
 def my_stats(user: User = Depends(current_user), db: Session = Depends(get_db)) -> StatsOut:
-    """Duels won, days checked in and the current streak, computed from the database."""
+    """Duels won, days checked in, the current streak, XP and tier, and trophies, computed from the database."""
     stats = logic.stats_for(db, user)
+    stats.trophies = trophies.trophies_for(db, user)
     db.commit()
     return stats

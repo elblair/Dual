@@ -243,6 +243,8 @@ const sizes = {
   weekDay: 34, // streak card day bubble
   rankBar: 8, // XP progress bar height (radius 4)
   perkBadge: 28, // check / lock circle on the rank card
+  trophyBadge: 64, // a trophy on Profile (TrophyBadge)
+  trophyTile: 96, // one trophy tile in the Profile grid
   playerName: 62, // name label next to dots
   barLabel: 64, // label next to a progress bar (Groups)
   bar: 10, // progress bar height (radius 5)

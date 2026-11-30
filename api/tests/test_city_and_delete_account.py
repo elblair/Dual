@@ -133,7 +133,7 @@ def test_groups_keep_the_record_with_deleted_user(active_duel):
     delete_me(ari)
     groups = sam.get("/groups").json()
     [rival] = groups["rivals"]
-    assert rival["person"] == {"id": ari.id, "name": DELETED_NAME, "tone": "opponent", "deleted": True, "avatar": None}
+    assert rival["person"] == {"id": ari.id, "name": DELETED_NAME, "tone": "opponent", "deleted": True, "avatar": None, "title": None}
     assert (rival["wins"], rival["finished"]) == (1, 1)
     names = {row["name"] for row in groups["leaderboard"]}
     assert names == {"Sam", DELETED_NAME}
