@@ -332,7 +332,7 @@ export default function ExploreScreen() {
                     {d.hobbyId !== 'custom' ? hobbyIcon(d.hobbyId, false) : null}
                   </View>
                   <View style={{ gap: t.spacing.hairline }}>
-                    <Text variant="bodyStrong">{d.goal ?? defaultGoal(d.hobbyId, d.minutes, d.customHobby ?? undefined)}</Text>
+                    <Text variant="bodyStrong">{d.goal ?? defaultGoal(d.hobbyId, d.minutes, d.customHobby ?? undefined, d.frequency, d.timesPerWeek)}</Text>
                     <Text variant="caption" color="muted">
                       {d.lengthDays} days · {d.mode === 'together' ? 'together' : 'head to head'}
                       {d.frequency === 'weekly' ? ' · once a week' : d.frequency === 'perWeek' ? ` · ${d.timesPerWeek} times a week` : ' · every day'}
@@ -514,7 +514,7 @@ function FeedCard({ duel, onStart }: { duel: FeedDuel; onStart: () => void }) {
             {duel.mode === 'together' ? `${a.name} & ${b.name}` : `${a.name} vs ${b.name}`}
           </Text>
           <Text variant="caption" color="muted" numberOfLines={1}>
-            {`${hobby.emoji} ${duel.goal ?? (duel.customHobby ? `${duel.customHobby} ${duel.minutes} min` : defaultGoal(duel.hobbyId, duel.minutes))} · Day ${duel.day} of ${duel.lengthDays}`}
+            {`${hobby.emoji} ${duel.goal ?? (duel.customHobby ? `${duel.customHobby} ${duel.minutes} min` : defaultGoal(duel.hobbyId, duel.minutes, undefined, duel.frequency, duel.timesPerWeek))} · Day ${duel.day} of ${duel.lengthDays}`}
           </Text>
         </View>
         <Pill label="Try it" tone="soft" onPress={onStart} />

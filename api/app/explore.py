@@ -138,6 +138,8 @@ def _feed(db: Session, user: User, users: dict[str, User], duels: list[Duel]) ->
                 minutes=d.minutes,
                 goal=d.goal,
                 mode=d.mode,
+                frequency=d.frequency,
+                times_per_week=d.times_per_week,
                 slots=slots_of(d),
                 day=min(d.today, d.length_days - 1) + 1,
                 length_days=d.length_days,

@@ -103,8 +103,11 @@ export default function YouScreen() {
             {hobbies.length ? hobbies.join(' · ') : 'No duels yet'}
           </Text>
         </View>
-        {look ? null : <Pill label="Make your avatar" icon={Shirt} tone="maroon" onPress={() => router.push('/avatar')} />}
       </View>
+      {/* Its own line, so it doesn't squeeze the name and hobbies into a narrow column. */}
+      {look ? null : (
+        <Pill label="Make your avatar" icon={Shirt} tone="maroon" onPress={() => router.push('/avatar')} style={{ alignSelf: 'flex-start' }} />
+      )}
 
       {me.bio ? <Text variant="body">{me.bio}</Text> : null}
       {interests.length > 0 ? (

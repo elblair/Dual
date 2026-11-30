@@ -3,6 +3,7 @@ import { Platform, Share } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useData } from '@/data';
+import { minutesPace } from '@/data/catalog';
 import { numberGoal } from '@/lib/duel';
 import { sentHref } from '@/lib/routes';
 import { useOnboarding, type PickedFriend } from '@/state/onboarding';
@@ -41,7 +42,7 @@ export function useChallenge() {
     ? mode === 'together'
       ? `${numberGoal(countWhat, target, mode)} ${lengthLabel}: want to do it with me? ${hobby.emoji}`
       : `${numberGoal(countWhat, target)} ${lengthLabel}: think you can beat me? Dual me! ${hobby.emoji}`
-    : `I’m ${hobby.id === 'custom' ? 'doing ' : ''}${hobbyName} ${minutes} min a day ${lengthLabel}. Dual me so I don’t quit? ${hobby.emoji}`;
+    : `I’m ${hobby.id === 'custom' ? 'doing ' : ''}${hobbyName} ${minutesPace(minutes, frequency, timesPerWeek)} ${lengthLabel}. Dual me so I don’t quit? ${hobby.emoji}`;
 
   /** Invite a friend, send a code by text (friend null), or post it on Explore for anyone ({ findPartner: true }). */
   async function send(friend: PickedFriend | null, options: { findPartner?: boolean } = {}) {

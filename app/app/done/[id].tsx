@@ -57,7 +57,8 @@ export default function DoneScreen() {
 
   const a = myScore(duel);
   const b = theirScore(duel);
-  const score = `${formatAmount(a)} – ${formatAmount(b)}`;
+  // Non-breaking spaces keep the score on one line ("3 – 2", never "3" then "– 2").
+  const score = `${formatAmount(a)} – ${formatAmount(b)}`;
   const lead = isTogether(duel)
     ? `${togetherLabel(duel)}.`
     : a === b
