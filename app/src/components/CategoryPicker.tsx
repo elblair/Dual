@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { CATEGORIES, categoryOf, searchCatalog, type Hobby } from '@/data/catalog';
 import { categoryIconRotation, categoryIcons } from '@/lib/hobbyIcons';
-import { useTheme } from '@/theme';
+import { useTheme, type Theme } from '@/theme';
 import { HobbyTile } from './HobbyTile';
 import { Text } from './Text';
 import { TextField } from './TextField';
@@ -24,6 +24,12 @@ interface CategoryPickerProps {
   onCustomName?: (name: string) => void;
 }
 
+/** A hobby chip's pastel: its category's tint (theme.categoryTints), or the neutral one. */
+function tintFor(t: Theme, hobbyId: string): string {
+  const id = categoryOf(hobbyId)?.id as keyof Theme['categoryTints'] | undefined;
+  return (id && t.categoryTints[id]) || t.categoryTints.other;
+}
+
 function HobbyChips({ hobbies, value, onToggle, multiple }: { hobbies: Hobby[]; value: string[]; onToggle: (id: string) => void; multiple: boolean }) {
   const t = useTheme();
   return (
@@ -41,7 +47,7 @@ function HobbyChips({ hobbies, value, onToggle, multiple }: { hobbies: Hobby[]; 
               paddingHorizontal: t.spacing.xxl,
               paddingVertical: t.spacing.s9,
               borderRadius: t.radii.pill,
-              backgroundColor: selected ? t.colors.maroon : t.colors.surface,
+              backgroundColor: selected ? t.colors.maroon : tintFor(t, h.id),
               opacity: pressed ? 0.85 : 1,
             })}
           >
@@ -109,6 +115,7 @@ export function CategoryPicker({ value, onChange, multiple = false, showCustom, 
                   label={c.label}
                   icon={categoryIcons[c.id]}
                   iconRotation={categoryIconRotation[c.id]}
+                  tint={t.categoryTints[c.id as keyof Theme['categoryTints']] ?? t.categoryTints.other}
                   selected={c.id === openId}
                   picked={multiple && c.hobbies.some((h) => value.includes(h.id))}
                   onPress={() => setOpenId(c.id === openId ? null : c.id)}

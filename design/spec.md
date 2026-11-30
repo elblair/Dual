@@ -99,7 +99,8 @@ Tab bar: padding top 10, bottom 28 (at least; safe area if larger).
 - Dots: 14pt diameter, 6pt gap (20pt pitch, row 134pt wide) on Today, Done, Result; 18pt diameter, 6pt gap (row 162pt wide) on Duel. Done = filled (you `#4a6286`, opponent `#a8203a`), empty = `#e4e3e9`, today = hollow ring 2pt `#f28c38` (outer diameter stays 14). Name label next to dots: 13 Medium, 62pt wide, 10pt gap to dots.
 - Icons: 13 (check badge), 14 (lock), 15 (copy), 16 (break buttons, chevron in You), 18 (default; chevrons, button icons), 19 (back, settings), 20 (camera, recap spark, trophy), 22 (hobby tiles, hero, tab bar, option rows), 26 (plus), 30 (flame), 52 (Done check).
 - Radio 22 (r11, 1.5pt `#6b6b78` outline; checked = filled maroon with 13 white check). Plus button 52 (r26, orange). Icon tile 44 (r14). Camera button 54 (r16). Success badge 104 (r52). Flame tile 64 (r20).
-- Logo: sm = bars 4 x 14 (r2, gap 2), text 14 Bold, gap 4. lg = bars 7 x 22 (r4, gap 3), text 22 Bold, gap 7.
+- Logo (Nov 2026, SCRUM-31 option B "dot buddies"): two rounded pills, you `blue` then them `maroonBright`, each with two white eyes and a smile, then "dual" (Inter Bold). sm = pills 9 x 14 (gap 2), text 14, gap 4. lg = pills 14 x 22 (gap 3), text 22, gap 7. xl = the pills alone, 36 x 54 (empty states). App icon, splash and web icons: the pills on white (`design/make_icons.py`).
+- Category tints (SCRUM-32 accents): each hobby category has a pastel (`theme.categoryTints`, deep muted versions in dark) behind its icon in the category picker and on its hobby chips. The rest of the palette is unchanged.
 - Back button 40 circle, `surface`, 19 chevron-left.
 
 ## Screens
