@@ -29,6 +29,7 @@ NEW_COLUMNS = {
         "email_verified_at": "TIMESTAMP", "bio": "VARCHAR(160)", "interests": "VARCHAR(500)", "avatar": "VARCHAR(32)",
         "city": "VARCHAR(60)",
         "deleted_at": "TIMESTAMP",
+        "show_on_explore": "BOOLEAN NOT NULL DEFAULT TRUE",
     },
 }
 

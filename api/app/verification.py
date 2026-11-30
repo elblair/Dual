@@ -33,6 +33,8 @@ def send_email(to_email: str, to_name: str, subject: str, text: str) -> None:
     settings = get_settings()
     if not settings.brevo_api_key:
         log.warning("BREVO_API_KEY is not set, so no email was sent. To %s: %s", to_email, text)
+        # Local runs: also print it plainly, so the sign-up code is easy to find in the terminal.
+        print(f"\n===== EMAIL NOT SENT (no BREVO_API_KEY) =====\nTo: {to_email}\n{text}\n=============================================\n", flush=True)
         return
     if not settings.email_from:
         raise DomainError("Email is not set up on the server (EMAIL_FROM is missing).", status=503)

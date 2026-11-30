@@ -9,7 +9,7 @@ from app.config import get_settings
 from app.db import Base, engine
 from app.logic import DomainError
 from app.migrate import add_missing_columns, drop_legacy_columns
-from app.routers import auth, duels, groups, users
+from app.routers import auth, duels, explore, groups, users
 
 
 @asynccontextmanager
@@ -46,3 +46,4 @@ app.include_router(auth.router)
 app.include_router(duels.router)
 app.include_router(groups.router)
 app.include_router(users.router)
+app.include_router(explore.router)

@@ -1,6 +1,6 @@
 import { AMOUNT_MAX, CITY_MAX, easierMinutes } from './catalog';
 import type { DataSource } from './source';
-import type { CreateDuelInput, Duel, Groups, Me, Person, Photo, ProfileInput, Stats, UserHit } from './types';
+import type { CreateDuelInput, Duel, Explore, Groups, Me, Person, Photo, ProfileInput, Stats, UserHit } from './types';
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -33,7 +33,7 @@ export function createMockSource(): DataSource {
   let duels: Duel[] = [];
   let seq = 1;
   let users = 1;
-  const accounts: { id: string; name: string; email: string; password: string; verified: boolean; profile: Pick<Me, 'bio' | 'interests' | 'avatar' | 'city'> }[] = [];
+  const accounts: { id: string; name: string; email: string; password: string; verified: boolean; profile: Pick<Me, 'bio' | 'interests' | 'avatar' | 'city' | 'showOnExplore'> }[] = [];
   const listeners = new Set<() => void>();
   /** Photo check-ins, by `${duelId}:${day}` (only mine: the mock has no friend). */
   const photos = new Map<string, Photo>();
@@ -154,7 +154,7 @@ export function createMockSource(): DataSource {
     register({ name, email, password }) {
       if (accounts.some((a) => a.email === email)) return fail('That email already has an account. Try logging in.');
       const id = `u${users++}`;
-      const profile = { bio: null, interests: [], avatar: null, city: null };
+      const profile = { bio: null, interests: [], avatar: null, city: null, showOnExplore: true };
       accounts.push({ id, name, email, password, verified: false, profile });
       return start({ id, name, email, emailVerified: false, ...profile });
     },
@@ -197,7 +197,8 @@ export function createMockSource(): DataSource {
         next.city = city || null;
       }
       const account = accounts.find((a) => a.id === me!.id);
-      if (account) account.profile = { bio: next.bio, interests: next.interests, avatar: next.avatar, city: next.city };
+      if (input.showOnExplore !== undefined) next.showOnExplore = input.showOnExplore;
+      if (account) account.profile = { bio: next.bio, interests: next.interests, avatar: next.avatar, city: next.city, showOnExplore: next.showOnExplore };
       return start(next);
     },
     // The mock has only one person, so there are no friends' duels to keep: the account and its duels just go.
@@ -218,6 +219,14 @@ export function createMockSource(): DataSource {
         .filter((a) => a.id !== me!.id && (a.name.toLowerCase().includes(q) || a.email.startsWith(q)))
         .map((a) => ({ id: a.id, name: a.name, emailHint: `${a.email[0]}***@${a.email.split('@')[1]}`, level: null }));
       return Promise.resolve(hits);
+    },
+
+    // One person and no one else: nobody to suggest and no one else's duals; trending counts only my own live duals.
+    getExplore(): Promise<Explore> {
+      const counts = new Map<string, number>();
+      for (const d of duels) if (d.status === 'active' || d.status === 'paused') counts.set(d.hobbyId, (counts.get(d.hobbyId) ?? 0) + 1);
+      const trending = [...counts].sort((x, y) => y[1] - x[1]).map(([hobbyId, n]) => ({ hobbyId, activeDuals: n, players: n }));
+      return Promise.resolve({ people: [], trending, feed: [] });
     },
 
     listDuels: () => Promise.resolve(me ? clone(duels) : []),

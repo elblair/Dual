@@ -64,6 +64,26 @@ export default function SettingsScreen() {
       </Card>
 
       <Card variant="outline" style={{ padding: t.spacing.xxl, gap: t.spacing.lg }}>
+        <Text variant="label">Show me on Explore</Text>
+        <Text variant="caption" color="muted">
+          Other people can see you in their suggestions, and your live duals show in “Duals happening now”. Search by name always works.
+        </Text>
+        <View style={{ flexDirection: 'row', gap: t.spacing.md }}>
+          {([true, false] as const).map((on) => (
+            <Pill
+              key={String(on)}
+              label={on ? 'On' : 'Off'}
+              tone={me.showOnExplore === on ? 'maroon' : 'soft'}
+              onPress={() => {
+                if (me.showOnExplore !== on) data.updateProfile({ showOnExplore: on }).catch(() => {});
+              }}
+              style={{ flex: 1 }}
+            />
+          ))}
+        </View>
+      </Card>
+
+      <Card variant="outline" style={{ padding: t.spacing.xxl, gap: t.spacing.lg }}>
         <Text variant="label">Signed in</Text>
         <Text variant="caption" color="muted">
           {me.email ?? me.name}

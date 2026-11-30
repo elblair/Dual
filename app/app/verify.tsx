@@ -6,7 +6,6 @@ import { Button, CodeInput, FadeIn, Screen, Text, type CodeInputHandle } from '@
 import { useData, useMe } from '@/data';
 import { buzz } from '@/lib/haptics';
 import { nativeDriver, useReducedMotion } from '@/lib/motion';
-import { useOnboarding } from '@/state/onboarding';
 import { useTheme } from '@/theme';
 
 /** Wait before "Send a new code" works again (the API refuses sooner resends too: verification.RESEND_SECONDS). */
@@ -26,7 +25,6 @@ export default function VerifyScreen() {
   const data = useData();
   const reduced = useReducedMotion();
   const { data: me, loading } = useMe();
-  const { pendingCode, setPendingCode } = useOnboarding();
   const codeInput = useRef<CodeInputHandle>(null);
   const pop = useRef(new Animated.Value(0)).current;
 
@@ -48,13 +46,9 @@ export default function VerifyScreen() {
   if (!loading && !me) return <Redirect href="/welcome" />;
   if (me?.emailVerified && !verifying) return <Redirect href="/today" />;
 
+  // Next: pick interests (it carries on to Accept when they came from an invite, so pendingCode stays set).
   function next() {
-    if (pendingCode) {
-      setPendingCode(null);
-      router.replace({ pathname: '/accept', params: { code: pendingCode } });
-    } else {
-      router.replace('/today');
-    }
+    router.replace('/interests');
   }
 
   async function verify(digits = code) {

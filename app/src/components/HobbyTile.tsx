@@ -9,13 +9,16 @@ interface HobbyTileProps {
   /** e.g. '-45deg' to straighten an icon that is drawn diagonally. */
   iconRotation?: string;
   selected: boolean;
+  /** Some of this category's hobbies are picked (Interests): half-strength maroon when it is not the open one. */
+  picked?: boolean;
   onPress: () => void;
 }
 
-/** Hobby picker tile: icon over label. Selected = maroon fill, white content. */
-export function HobbyTile({ label, icon: Icon, iconRotation, selected, onPress }: HobbyTileProps) {
+/** Hobby picker tile: icon over label. Selected = maroon fill, white content; picked = some of its hobbies chosen. */
+export function HobbyTile({ label, icon: Icon, iconRotation, selected, picked = false, onPress }: HobbyTileProps) {
   const t = useTheme();
-  const fg = selected ? t.colors.white : t.colors.ink;
+  const filled = selected || picked;
+  const fg = filled ? t.colors.white : t.colors.ink;
   return (
     <Pressable
       accessibilityRole="radio"
@@ -29,14 +32,14 @@ export function HobbyTile({ label, icon: Icon, iconRotation, selected, onPress }
         paddingHorizontal: t.spacing.s6,
         paddingVertical: t.spacing.xl,
         borderRadius: t.radii.lg,
-        backgroundColor: selected ? t.colors.maroon : t.colors.surface,
+        backgroundColor: selected ? t.colors.maroon : picked ? t.colors.maroonHalf : t.colors.surface,
         opacity: pressed ? 0.85 : 1,
       })}
     >
       <View style={iconRotation ? { transform: [{ rotate: iconRotation }] } : undefined}>
         <Icon size={t.sizes.icon.xl} color={fg} strokeWidth={2} />
       </View>
-      <Text variant="smallStrong" color={selected ? 'white' : 'ink'} numberOfLines={1}>
+      <Text variant="smallStrong" color={filled ? 'white' : 'ink'} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>

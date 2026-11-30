@@ -28,6 +28,8 @@ class MeOut(CamelModel):
     # Id of a preset avatar, or None for the default initial.
     avatar: str | None = None
     city: str | None = None
+    # Settings > "Show me on Explore" (people suggestions and the live duals feed).
+    show_on_explore: bool = True
 
 
 class AuthOut(CamelModel):
@@ -136,6 +138,7 @@ class ProfileIn(CamelModel):
     interests: list[str] | None = Field(default=None, max_length=50)
     avatar: str | None = Field(default=None, max_length=100)
     city: str | None = Field(default=None, max_length=1000)
+    show_on_explore: bool | None = None
 
 
 class VerifyEmailIn(CamelModel):
@@ -210,6 +213,58 @@ class UserHitOut(CamelModel):
     email_hint: str
     # Friendship level from finished duels together (None until you have finished one).
     level: str | None
+
+
+class ExplorePersonOut(CamelModel):
+    id: str
+    name: str
+    avatar: str | None
+    email_hint: str
+    # Interests we share (catalog ids, in my order).
+    shared_interests: list[str]
+    # How many people we have both dualed with, and the first one's name ("Dualed with Sam").
+    mutual_count: int
+    mutual_name: str | None = None
+    # Joined recently with nothing in common yet ("New on Dual").
+    is_new: bool = False
+
+
+class TrendingHobbyOut(CamelModel):
+    hobby_id: str
+    # Duals going on right now (active or paused) for this hobby, across everyone.
+    active_duals: int
+    players: int
+
+
+class FeedPlayerOut(CamelModel):
+    id: str
+    name: str
+    avatar: str | None
+    # Confirmed check-ins so far.
+    done: int
+
+
+class FeedDuelOut(CamelModel):
+    """A live dual between two people who both show on Explore. Only public facts: names, hobby, goal, progress."""
+
+    id: str
+    hobby_id: str
+    # The name of a custom hobby (hobby_id "custom"), else None.
+    custom_hobby: str | None = None
+    minutes: int
+    goal: str | None
+    mode: DuelMode
+    slots: int
+    # 1-based day of the duel, and its length.
+    day: int
+    length_days: int
+    players: list[FeedPlayerOut]
+
+
+class ExploreOut(CamelModel):
+    people: list[ExplorePersonOut]
+    trending: list[TrendingHobbyOut]
+    feed: list[FeedDuelOut]
 
 
 class TierOut(CamelModel):

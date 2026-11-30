@@ -110,6 +110,7 @@ export function CategoryPicker({ value, onChange, multiple = false, showCustom, 
                   icon={categoryIcons[c.id]}
                   iconRotation={categoryIconRotation[c.id]}
                   selected={c.id === openId}
+                  picked={multiple && c.hobbies.some((h) => value.includes(h.id))}
                   onPress={() => setOpenId(c.id === openId ? null : c.id)}
                 />
               ))}

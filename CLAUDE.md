@@ -18,8 +18,8 @@ Figma is rate-limited. Use `design/spec.md` (tokens + screen specs) and the PNG 
 ```
 app/
   app/                 Expo Router routes (screens only, thin)
-    (tabs)/            today, groups, you, plus tab bar
-    ...                index (launcher), welcome, hobby, friend, code, accept, auth, duel/[id], done/[id], result/[id], break/[id]
+    (tabs)/            today (Home), groups, explore, you (Profile), plus tab bar
+    ...                index (launcher), welcome, auth, verify, interests, hobby, friend, code, accept, settings, edit-profile, duel/[id], done/[id], result/[id], break/[id]
   src/
     theme/             theme.ts: ALL colors, fonts, spacing, radii (light + dark "Midnight")
     components/        Button, Avatar, Dots, Card, TabBar, ...
@@ -47,7 +47,7 @@ API (from `/api`):
 - `python check_db.py` smoke-checks the database in `api/.env` (creates tables, never prints the URL)
 - `python scripts/advance_duel.py --list` / `<invite code or id> <days>` moves a duel forward in the database (presenter tool, to show the Result). `python scripts/purge_seed_data.py` deletes the old demo accounts.
 - Env: `DATABASE_URL` (Neon), `JWT_SECRET`, `CORS_ORIGINS`, `BREVO_API_KEY` + `EMAIL_FROM` (sign-up codes; empty = the code is logged instead, `docs/EMAIL.md`). Local `.env` is gitignored. Never ask the user to paste secrets into chat; never read `api/.env` (run `check_db.py` instead).
-- API layout: `app/main.py` (app, CORS, startup create_all and drop of old columns; creates no data), `config.py`, `db.py`, `models.py`, `migrate.py`, `schemas.py` (camelCase, mirrors `app/src/data/types.ts`), `logic.py` (all duel rules), `security.py`, `verification.py` (sign-up codes, Brevo), `routers/{auth,duels,users,groups}.py`, `tests/`. A change to a rule or field goes into the TypeScript types/interface, `apiSource.ts` and `logic.py` together (and `mockSource.ts` if the mock needs it).
+- API layout: `app/main.py` (app, CORS, startup create_all and drop of old columns; creates no data), `config.py`, `db.py`, `models.py`, `migrate.py`, `schemas.py` (camelCase, mirrors `app/src/data/types.ts`), `logic.py` (all duel rules), `security.py`, `verification.py` (sign-up codes, Brevo), `explore.py` (people you may know, trending, live duals feed), `routers/{auth,duels,users,groups,explore}.py`, `tests/`. A change to a rule or field goes into the TypeScript types/interface, `apiSource.ts` and `logic.py` together (and `mockSource.ts` if the mock needs it).
 - Never start a server on a port the user may be using without checking (`Get-NetTCPConnection`); the user runs their own `uvicorn ... --host 0.0.0.0` on port 8000. Test servers bind 127.0.0.1 and you stop only the processes you started.
 
 App env (`app/.env`, inlined at bundle time, restart with `npx expo start -c` after changes):
@@ -60,11 +60,11 @@ App env (`app/.env`, inlined at bundle time, restart with `npx expo start -c` af
 - Font: Inter (via `@expo-google-fonts/inter`). Icons: `lucide-react-native` (matches the design's icon style).
 - Brand: maroon `#6e1023`. Orange `#f28c38` means "do this now" (check-in actions). Never use orange for decoration elsewhere.
 - Progress is 7 dots per person in a daily duel, and one dot per check-in slot (1 weekly, N for "N times a week", the API's `slots`) in the others (`Dots` component): you = blue, opponent = maroon-bright, empty = light gray, today = orange ring.
-- Four tabs only: Today, Groups, +, You. "+" starts a new duel (Hobby flow).
+- Five slots: Home (`today`), Groups, +, Explore, Profile (`you`), so the + sits in the middle. "+" starts a new duel (Hobby flow). No other tabs.
 - Screens have 22pt side padding, 60pt top. Respect safe areas.
 
 ## Scope
-Real, from the API and database: sign up / log in / log out (the first screen for anyone signed out is Welcome: Create account and Log in only, no guests), email verification with a 6-digit code (`app/verification.py`; email only, no phone sign-up yet; accounts made before verification existed count as verified), pick a hobby, find a real friend by name or email (or invite by text with a code), pending invites and accept (by name, or by typing an invite code after logging in: on Today and in the + flow), one-tap check-in, confirm each other, 7-dot progress, rest day / pause / forfeit, Result (only when a duel really ends), rematch, You stats (duels won, days checked in, current streak) and a small progression system computed on read from existing data (XP, Bronze/Silver/Gold tiers with one working perk, friendship levels; every number in `api/app/progression.py`), Groups (people you've dueled with their friendship level, wins leaderboard).
+Real, from the API and database: sign up / log in / log out (the first screen for anyone signed out is Welcome: Create account and Log in only, no guests), email verification with a 6-digit code (`app/verification.py`; email only, no phone sign-up yet; accounts made before verification existed count as verified), interests (picked right after Verify, changed in Edit profile), Explore (`api/app/explore.py`: search people and hobbies, trending duals = hobbies with the most live duals, duals happening now = other people's live duals when both players show on Explore (Settings), ideas from my interests and past duals, people you may know from shared interests / people dualed in common / new accounts, invite code), pick a hobby, find a real friend by name or email (or invite by text with a code), pending invites and accept (by name, or by typing an invite code after logging in: on Today and in the + flow), one-tap check-in, confirm each other, 7-dot progress, rest day / pause / forfeit, Result (only when a duel really ends), rematch, You stats (duels won, days checked in, current streak) and a small progression system computed on read from existing data (XP, Bronze/Silver/Gold tiers with one working perk, friendship levels; every number in `api/app/progression.py`), Groups (people you've dueled with their friendship level, wins leaderboard).
 Not in the app: guest accounts (every user has an account; an invite opened while signed out goes Welcome -> sign up / log in -> Accept), seed data, demo tools, the Database screen, fast-forward buttons, Strava/sync labels, Sunday recap, Apple/Google sign-in, the lock-screen widget, stakes/money, Dual+, accepting via web link. New accounts start empty ("No duels yet").
 Fixed by design (not user data): the hobby catalog and challenge templates, 2 rest days (3 from Silver), the XP and tier numbers, and short rule/microcopy. The 7-day duel length stays fixed until the configurable-length ticket ships.
 

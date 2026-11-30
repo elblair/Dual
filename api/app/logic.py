@@ -118,6 +118,8 @@ def update_profile(user: User, provided: dict) -> None:
         if len(avatar) > AVATAR_MAX:
             raise DomainError("That avatar is not valid.", status=422)
         user.avatar = avatar or None
+    if provided.get("show_on_explore") is not None:
+        user.show_on_explore = bool(provided["show_on_explore"])
     if "city" in provided:
         city = " ".join((provided["city"] or "").split())
         if len(city) > CITY_MAX:

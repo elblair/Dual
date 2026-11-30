@@ -49,7 +49,7 @@ export default function YouScreen() {
   return (
     <Screen scroll tabBar gap="loose" refresh={{ refreshing, onRefresh }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text variant="display">You</Text>
+        <Text variant="display">Profile</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
           <Pill label="Edit profile" icon={Pencil} onPress={() => router.push('/edit-profile')} />
           <HeaderButton icon={Settings} label="Settings" onPress={() => router.push('/settings')} />
