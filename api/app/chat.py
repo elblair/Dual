@@ -4,12 +4,11 @@ other player accepts or declines. Only the two players see a duel's messages."""
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.logic import DomainError, _iso, pause_duel, utcnow
+from app.logic import MAX_LENGTH_DAYS, DomainError, _iso, pause_duel, utcnow
 from app.models import Duel, DuelMessage, User
 from app.schemas import MessageOut
 
 LIMIT = 200
-LENGTHS = (3, 7, 14, 30)  # the duel lengths the app offers
 MINUTES = range(1, 241)
 
 
@@ -54,9 +53,13 @@ def propose(db: Session, duel: Duel, user: User, change: str, value: int) -> Non
         raise DomainError("You can suggest changes once the duel has started.")
     if change == "pause" and duel.status != "active":
         raise DomainError("This duel is already paused.")
+    if change == "minutes" and duel.unit:
+        raise DomainError("This duel tracks a number, not minutes.", status=422)
     if change == "minutes" and value not in MINUTES:
         raise DomainError("Pick between 1 and 240 minutes.", status=422)
-    if change == "length" and (value not in LENGTHS or value <= duel.today):
+    if change == "length" and value == duel.length_days:
+        raise DomainError(f"The duel is already {value} days.", status=422)
+    if change == "length" and not duel.today < value <= MAX_LENGTH_DAYS:
         raise DomainError("Pick a length that's longer than the days already played.", status=422)
     open_ones = db.scalars(select(DuelMessage).where(DuelMessage.duel_id == duel.id, DuelMessage.status == "open")).all()
     for m in open_ones:  # one open proposal at a time: a new one replaces the old

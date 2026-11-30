@@ -39,7 +39,8 @@ function reason(p: ExplorePerson): string {
  */
 function ideasFor(hobbies: string[], duels: Duel[]): Idea[] {
   const ideas: Idea[] = [];
-  const lost = duels.find((d) => d.status === 'finished' && d.hobbyId !== 'custom' && d.result && d.result.winner !== 'me');
+  // Compete only: a Together duel has no winner, so "not mine" would wrongly count every Together duel as lost.
+  const lost = duels.find((d) => d.status === 'finished' && d.mode === 'compete' && d.hobbyId !== 'custom' && d.result && d.result.winner !== 'me');
   if (lost) {
     const m = easierMinutes(lost.minutes);
     ideas.push({ key: `comeback-${lost.id}`, label: `Easy comeback: ${hobbyById(lost.hobbyId).action.toLowerCase()} ${m} min`, hobbyId: lost.hobbyId, minutes: m });

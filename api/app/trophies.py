@@ -11,11 +11,12 @@ from app.progression import TROPHIES, TROPHY_BY_ID
 from app.schemas import TrophyOut
 
 
-def _longest_daily_run(dates: set) -> int:
+def _longest_run(days: set[int]) -> int:
+    """The most duel days in a row in a set of day indexes ({0, 1, 2, 4} -> 3)."""
     best = run = 0
     prev = None
-    for day in sorted(dates):
-        run = run + 1 if prev is not None and (day - prev).days == 1 else 1
+    for day in sorted(days):
+        run = run + 1 if prev is not None and day - prev == 1 else 1
         best = max(best, run)
         prev = day
     return best
@@ -37,7 +38,12 @@ def _progress(duels: list[Duel], user: User) -> dict[str, int]:
     finished_with = Counter(o for d in finished if (o := _other_id(d, user.id)))
     # my friends' check-ins in my duels that are confirmed (by my tap, or at day rollover)
     confirmed_by_me = sum(1 for d in live for c in d.checkins if c.user_id == _other_id(d, user.id) and c.confirmed)
-    streak = _longest_daily_run({c.created_at.date() for c in mine})
+    # Days in a row are duel days, as for the streak on Profile (logic._streak): the duel's own clock, not the UTC date a
+    # check-in was saved on (an evening check-in in America is already the next day in UTC, and advance_duel.py moves the
+    # clock, not the dates). Daily duels only: in the others, days off are part of the plan.
+    streak = max(
+        (_longest_run({c.day_index for c in d.checkins if c.user_id == user.id}) for d in live if d.frequency == "daily"), default=0
+    )
 
     return {
         "first-step": len(mine),

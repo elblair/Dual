@@ -122,14 +122,17 @@ export default function ChatScreen() {
           </View>
         ) : suggesting === 'length' ? (
           <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
-            {LENGTHS.filter((n) => !duel || n > duel.today).map((n) => (
+            {LENGTHS.filter((n) => !duel || (n > duel.today && n !== duel.lengthDays)).map((n) => (
               <Pill key={n} label={`${n} days`} onPress={() => propose('length', n)} style={{ flex: 1 }} />
             ))}
           </View>
         ) : (
           <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
             <Pill label="Pause" icon={Pause} onPress={() => propose('pause')} style={{ flex: 1, paddingHorizontal: t.spacing.sm }} />
-            <Pill label="Minutes" icon={Clock} onPress={() => setSuggesting('minutes')} style={{ flex: 1, paddingHorizontal: t.spacing.sm }} />
+            {/* a number duel tracks miles or pages, not minutes */}
+            {duel?.unit ? null : (
+              <Pill label="Minutes" icon={Clock} onPress={() => setSuggesting('minutes')} style={{ flex: 1, paddingHorizontal: t.spacing.sm }} />
+            )}
             <Pill label="Length" icon={CalendarDays} onPress={() => setSuggesting('length')} style={{ flex: 1, paddingHorizontal: t.spacing.sm }} />
           </View>
         )}

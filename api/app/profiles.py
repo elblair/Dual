@@ -15,10 +15,16 @@ def profile_of(db: Session, viewer: User, user_id: str) -> ProfileOut:
     stats = stats_for(db, person)
     mine = wins = theirs = ties = 0
     together = 0
+    dueled = False  # any duel between us that was accepted
     for d in duels_of(db, viewer):
-        if {d.creator_id, d.opponent_id} != {viewer.id, person.id} or d.status != "finished":
+        if {d.creator_id, d.opponent_id} != {viewer.id, person.id}:
+            continue
+        dueled = dueled or d.status != "pending"
+        if d.status != "finished":
             continue
         together += 1
+        if d.mode == "together":
+            continue  # no winner and no tie: Together duels count for the friendship level only (as in Groups)
         if not d.winner or d.winner == "tie":
             ties += 1
         elif _won(d, viewer):
@@ -28,7 +34,8 @@ def profile_of(db: Session, viewer: User, user_id: str) -> ProfileOut:
     return ProfileOut(
         person=person_for(person, viewer.id),
         bio=person.bio,
-        city=person.city,
+        # Strangers can open a profile (Explore, habits, partner search): the city only shows to people I have dueled with.
+        city=person.city if dueled or person.id == viewer.id else None,
         interests=interests_of(person),
         tier=cfg.tier_for(xp_from(duels_of(db, person), person)).name,
         duels_won=stats.duels_won,

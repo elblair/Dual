@@ -63,6 +63,17 @@ def test_a_date_far_from_today_is_refused(player):
     assert player.post("/habits/journal/checkin", {"day": far}).status_code == 422
 
 
+def test_the_one_day_window_cannot_count_two_days_at_once(player):
+    """The phone's date may be a day either side of the server's; checking in for today and then for an earlier day is
+    refused, so the window never gives an extra day."""
+    player.post("/habits/journal/join")
+    today = utcnow().date()
+    assert player.post("/habits/journal/checkin", {"day": today.isoformat()}).status_code == 200
+    r = player.post("/habits/journal/checkin", {"day": (today - timedelta(days=1)).isoformat()})
+    assert r.status_code == 409
+    assert player.get("/habits/journal").json()["leaderboard"][0]["total"] == 1
+
+
 def test_leaving_takes_me_off_the_leaderboard(duo):
     ari, sam = duo
     ari.post("/habits/journal/join")
