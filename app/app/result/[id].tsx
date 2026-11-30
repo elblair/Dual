@@ -128,8 +128,8 @@ export default function ResultScreen() {
       </View>
 
       <Card variant="surface" style={{ paddingHorizontal: t.spacing.s18, paddingVertical: t.spacing.xxl, gap: t.spacing.md }}>
-        <PlayerRow name={me.name} label="You" avatarTone="you" dotsTone="you" days={myDayStates(duel)} avatarSize="xs" />
-        <PlayerRow name={opp} avatarTone="opponent" dotsTone="opponent" days={theirDayStates(duel)} avatarSize="xs" />
+        <PlayerRow name={me.name} label="You" avatarTone="you" dotsTone="you" days={myDayStates(duel)} avatarSize="xs" look={me.avatar} />
+        <PlayerRow name={opp} avatarTone="opponent" dotsTone="opponent" days={theirDayStates(duel)} avatarSize="xs" look={duel.opponent?.avatar} />
         {duel.unit ? (
           <>
             {totalRows(duel).map(({ key, ...row }) => (

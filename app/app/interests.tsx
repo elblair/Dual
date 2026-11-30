@@ -29,7 +29,8 @@ export default function InterestsScreen() {
       setPendingCode(null);
       router.replace({ pathname: '/accept', params: { code: pendingCode } });
     } else {
-      router.replace('/today');
+      // then the avatar, the last step of making an account (Skip goes on to Today)
+      router.replace({ pathname: '/avatar', params: { setup: '1' } });
     }
   }
 

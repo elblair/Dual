@@ -38,3 +38,4 @@ export { TemplatePicker } from './TemplatePicker';
 export { VerificationPicker, VERIFICATION_ICONS } from './VerificationPicker';
 export { VerificationAnswer } from './VerificationAnswer';
 export { PersonRow } from './PersonRow';
+export { AvatarDoll } from './AvatarDoll';

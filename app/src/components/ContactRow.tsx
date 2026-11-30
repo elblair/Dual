@@ -10,10 +10,12 @@ interface ContactRowProps {
   tone: AvatarTone;
   selected: boolean;
   onPress: () => void;
+  /** Their avatar look (null = the initial). */
+  look?: string | null;
 }
 
 /** Friend picker row: avatar, name + subtitle, radio. Selected row gets the maroon tint. */
-export function ContactRow({ name, subtitle, tone, selected, onPress }: ContactRowProps) {
+export function ContactRow({ name, subtitle, tone, selected, onPress, look }: ContactRowProps) {
   const t = useTheme();
   return (
     <Pressable
@@ -30,7 +32,7 @@ export function ContactRow({ name, subtitle, tone, selected, onPress }: ContactR
         backgroundColor: selected ? t.colors.maroonTint : 'transparent',
       }}
     >
-      <Avatar name={name} tone={tone} size="md" />
+      <Avatar name={name} tone={tone} size="md" look={look} />
       <View style={{ flex: 1, gap: t.spacing.hairline }}>
         <Text variant="bodyStrong">{name}</Text>
         <Text variant="caption" color="muted">

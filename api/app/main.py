@@ -8,7 +8,7 @@ from app import models  # noqa: F401  (registers the tables)
 from app.config import get_settings
 from app.db import Base, engine
 from app.logic import DomainError
-from app.migrate import add_missing_columns, drop_legacy_columns
+from app.migrate import add_missing_columns, drop_legacy_columns, widen_columns
 from app.routers import auth, duels, explore, groups, users
 
 
@@ -18,6 +18,7 @@ async def lifespan(_: FastAPI):
     drop_legacy_columns(engine)
     Base.metadata.create_all(engine)
     add_missing_columns(engine)
+    widen_columns(engine)
     yield
 
 

@@ -1,12 +1,13 @@
 import { View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
-import { Pencil, Settings } from 'lucide-react-native';
-import { Avatar, Card, Chip, ErrorBanner, ErrorView, HeaderButton, LoadingView, Pill, RankCard, Screen, Text } from '@/components';
+import { Pencil, Settings, Shirt } from 'lucide-react-native';
+import { Avatar, AvatarDoll, Card, Chip, ErrorBanner, ErrorView, HeaderButton, LoadingView, Pill, RankCard, Screen, Text } from '@/components';
 import { useDuels, useMe, useStats } from '@/data';
 import { HOBBIES } from '@/data/catalog';
 import { hobbyLabel } from '@/lib/duel';
 import { useRefresh } from '@/lib/useRefresh';
 import { useTheme } from '@/theme';
+import { decodeLook } from '@/avatar/look';
 
 /**
  * You (Figma 217:314) is the Profile: who you are (name, bio, interests) and your numbers (duels won, days checked in, streak,
@@ -40,6 +41,7 @@ export default function YouScreen() {
   const hobbies = [...new Set(duels.filter((d) => d.status !== 'pending').map((d) => hobbyLabel(d)))];
   // Interests are hobby ids from the catalog; one the catalog does not know is skipped rather than shown as another hobby.
   const interests = me.interests.flatMap((id) => HOBBIES.filter((h) => h.id === id));
+  const look = decodeLook(me.avatar);
   const tiles = [
     { value: stats.duelsWon, label: stats.duelsWon === 1 ? 'duel won' : 'duels won' },
     { value: stats.daysCheckedIn, label: stats.daysCheckedIn === 1 ? 'day checked in' : 'days checked in' },
@@ -57,8 +59,15 @@ export default function YouScreen() {
       </View>
       {loadError ? <ErrorBanner message={`${loadError.message} Pull down to try again.`} /> : null}
 
+      {look ? (
+        <Card variant="surface" style={{ alignItems: 'center', gap: t.spacing.md, paddingVertical: t.spacing.xl }}>
+          <AvatarDoll look={look} width={t.sizes.avatarPreview} />
+          <Pill label="Edit avatar" icon={Shirt} onPress={() => router.push('/avatar')} />
+        </Card>
+      ) : null}
+
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.xl }}>
-        <Avatar name={me.name} tone="brand" size="xl" ring="orange" />
+        {look ? null : <Avatar name={me.name} tone="brand" size="xl" ring="orange" />}
         <View style={{ flex: 1, gap: t.spacing.hairline }}>
           <Text variant="heading">{me.name}</Text>
           {me.city ? (
@@ -70,6 +79,7 @@ export default function YouScreen() {
             {hobbies.length ? hobbies.join(' · ') : 'No duels yet'}
           </Text>
         </View>
+        {look ? null : <Pill label="Make your avatar" icon={Shirt} tone="maroon" onPress={() => router.push('/avatar')} />}
       </View>
 
       {me.bio ? <Text variant="body">{me.bio}</Text> : null}

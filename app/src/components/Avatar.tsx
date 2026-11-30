@@ -1,6 +1,8 @@
 import { View } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
+import { decodeLook } from '@/avatar/look';
 import { useTheme, type ColorName } from '@/theme';
+import { AvatarDoll } from './AvatarDoll';
 import { Text } from './Text';
 
 export type AvatarTone = 'you' | 'opponent' | 'brand' | 'neutral';
@@ -22,11 +24,14 @@ interface AvatarProps {
   ring?: 'white' | 'orange';
   /** Shown instead of the initial (a friend who has not joined yet). `name` is still used as the accessibility label. */
   icon?: LucideIcon;
+  /** Their avatar look (Person.avatar / Me.avatar). When set, the head of their avatar is shown instead of the initial. */
+  look?: string | null;
 }
 
-export function Avatar({ name, tone = 'you', size = 'md', ring, icon: Icon }: AvatarProps) {
+export function Avatar({ name, tone = 'you', size = 'md', ring, icon: Icon, look }: AvatarProps) {
   const t = useTheme();
   const px = t.sizes.avatar[size];
+  const doll = Icon ? null : decodeLook(look);
   return (
     <View
       accessibilityLabel={name}
@@ -37,11 +42,14 @@ export function Avatar({ name, tone = 'you', size = 'md', ring, icon: Icon }: Av
         backgroundColor: t.colors[toneColor[tone]],
         alignItems: 'center',
         justifyContent: 'center',
+        overflow: 'hidden',
         borderWidth: ring ? t.borders.ring : 0,
         borderColor: ring ? t.colors[ring === 'white' ? 'white' : 'orange'] : undefined,
       }}
     >
-      {Icon ? (
+      {doll ? (
+        <AvatarDoll look={doll} width={px} crop="head" />
+      ) : Icon ? (
         <Icon size={Math.round(px * 0.45)} color={t.colors.white} strokeWidth={2} />
       ) : (
         <Text color="white" style={{ fontFamily: t.fonts.semibold, fontSize: Math.round(px * 0.375) }}>

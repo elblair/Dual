@@ -25,7 +25,7 @@ class MeOut(CamelModel):
     bio: str | None = None
     # Hobby ids from the app's catalog.
     interests: list[str] = []
-    # Id of a preset avatar, or None for the default initial.
+    # The avatar look from the avatar editor (app/src/avatar/look.ts), or None for the default initial.
     avatar: str | None = None
     city: str | None = None
     # Settings > "Show me on Explore" (people suggestions and the live duals feed).
@@ -43,6 +43,8 @@ class PersonOut(CamelModel):
     tone: Literal["you", "opponent", "neutral"]
     # True when this person deleted their account (shown as "Deleted user"; they can't be challenged again).
     deleted: bool = False
+    # Their avatar look (None = the initial). Cleared when they delete their account.
+    avatar: str | None = None
 
 
 class PendingOut(CamelModel):
@@ -136,7 +138,7 @@ class ProfileIn(CamelModel):
 
     bio: str | None = Field(default=None, max_length=1000)
     interests: list[str] | None = Field(default=None, max_length=50)
-    avatar: str | None = Field(default=None, max_length=100)
+    avatar: str | None = Field(default=None, max_length=800)  # logic.AVATAR_MAX
     city: str | None = Field(default=None, max_length=1000)
     show_on_explore: bool | None = None
 
@@ -213,6 +215,7 @@ class UserHitOut(CamelModel):
     email_hint: str
     # Friendship level from finished duels together (None until you have finished one).
     level: str | None
+    avatar: str | None = None
 
 
 class ExplorePersonOut(CamelModel):
@@ -310,6 +313,7 @@ class LeaderRowOut(CamelModel):
     tone: Literal["you", "opponent", "neutral"]
     wins: int
     is_you: bool
+    avatar: str | None = None
 
 
 class GroupsOut(CamelModel):

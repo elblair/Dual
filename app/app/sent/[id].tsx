@@ -66,12 +66,12 @@ export default function SentScreen() {
       <View style={{ flex: 1 }} />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.xl }}>
-        <Avatar name={me.name} tone="you" size="xxl" />
+        <Avatar name={me.name} tone="you" size="xxl" look={me.avatar} />
         <Text variant="subheading" color="orange" style={{ fontFamily: t.fonts.bold }}>
           {duel.mode === 'together' ? '&' : 'VS'}
         </Text>
         {friend ? (
-          <Avatar name={friend.name} tone="opponent" size="xxl" />
+          <Avatar name={friend.name} tone="opponent" size="xxl" look={friend.avatar} />
         ) : (
           <Avatar name="Your friend has not joined yet" icon={Hourglass} tone="neutral" size="xxl" />
         )}

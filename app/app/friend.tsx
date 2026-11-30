@@ -85,6 +85,7 @@ export default function FriendScreen() {
           <ContactRow
             key={h.id}
             name={h.name}
+            look={h.avatar}
             subtitle={h.level ? `${h.level} · ${h.emailHint}` : h.emailHint}
             tone="opponent"
             selected={friend?.id === h.id}
@@ -115,6 +116,7 @@ export default function FriendScreen() {
               <ContactRow
                 key={r.person.id}
                 name={r.person.name}
+                look={r.person.avatar}
                 subtitle={`${r.level ? `${r.level} · ` : ''}${r.duels} ${r.duels === 1 ? 'duel' : 'duels'} together`}
                 tone="opponent"
                 selected={friend?.id === r.person.id}

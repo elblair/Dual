@@ -83,7 +83,7 @@ export default function DuelScreen() {
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.gutter }}>
           <View style={{ alignItems: 'center', gap: t.spacing.s6 }}>
-            <Avatar name={me.name} tone="you" size="lg" ring="orange" />
+            <Avatar name={me.name} tone="you" size="lg" ring="orange" look={me.avatar} />
             <Text variant="smallStrong">You</Text>
           </View>
           {/* Totals can be long ("120.5 – 98"): a smaller size so the score stays on one line between the avatars. */}
@@ -92,7 +92,7 @@ export default function DuelScreen() {
           </Text>
           <View style={{ alignItems: 'center', gap: t.spacing.s6 }}>
             {duel.opponent ? (
-              <Avatar name={friendName(duel)} tone="opponent" size="lg" />
+              <Avatar name={friendName(duel)} tone="opponent" size="lg" look={duel.opponent?.avatar} />
             ) : (
               <Avatar name="Your friend has not joined yet" icon={Hourglass} tone="neutral" size="lg" />
             )}
@@ -190,7 +190,7 @@ export default function DuelScreen() {
                   : 'waiting for you to confirm';
               return (
                 <View key={`${a.who}-${a.dayIndex}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}>
-                  <Avatar name={mine ? me.name : friendName(duel)} tone={mine ? 'you' : 'opponent'} size="md" />
+                  <Avatar name={mine ? me.name : friendName(duel)} tone={mine ? 'you' : 'opponent'} size="md" look={mine ? me.avatar : duel.opponent?.avatar} />
                   <View style={{ flex: 1, gap: t.spacing.hairline }}>
                     <Text variant="bodyStrong">
                       {name} · {loggedText(duel, a)}
