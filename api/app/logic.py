@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.models import Checkin, CheckinPhoto, Duel, EmailCode, RestDay, User
+from app.models import Checkin, CheckinPhoto, Duel, EmailCode, Purchase, RestDay, User
 from app.progression import (
     TIERS,
     TROPHY_BY_ID,
@@ -157,6 +157,8 @@ def delete_account(db: Session, user: User) -> None:
     code = db.get(EmailCode, user.id)
     if code is not None:
         db.delete(code)
+    for purchase in db.scalars(select(Purchase).where(Purchase.user_id == user.id)).all():
+        db.delete(purchase)
     user.name = ""
     user.email = None
     user.password_hash = None

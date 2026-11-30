@@ -231,6 +231,25 @@ export interface Explore {
   feed: FeedDuel[];
 }
 
+/** One avatar piece for sale (rules: api/app/progression.py SHOP). Pieces not listed are free. */
+export interface ShopItem {
+  /** An avatar piece id (src/avatar/parts.ts). */
+  id: string;
+  price: number;
+  /** The rank that unlocks buying it. */
+  tier: string;
+  owned: boolean;
+  /** My rank is high enough to buy it. */
+  unlocked: boolean;
+}
+
+/** The avatar shop: coins earned from real activity minus what I spent, my rank, and what is for sale. */
+export interface Shop {
+  coins: number;
+  tier: string;
+  items: ShopItem[];
+}
+
 /** You screen, all computed from the database. */
 export interface Stats {
   duelsWon: number;

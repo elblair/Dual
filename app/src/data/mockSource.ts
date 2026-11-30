@@ -1,6 +1,6 @@
 import { AMOUNT_MAX, CITY_MAX, easierMinutes } from './catalog';
 import type { DataSource } from './source';
-import type { CreateDuelInput, Duel, Explore, Groups, Me, Person, Photo, ProfileInput, Stats, UserHit } from './types';
+import type { CreateDuelInput, Duel, Explore, Groups, Me, Person, Photo, ProfileInput, Shop, Stats, UserHit } from './types';
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -374,5 +374,8 @@ export function createMockSource(): DataSource {
         leaderboard: [{ id: me.id, name: me.name, tone: 'you', wins: duels.filter((d) => d.result?.winner === 'me').length, isYou: true, avatar: me.avatar, title: me.title }],
       });
     },
+    // The mock has no shop catalog (it lives in the API), so nothing is for sale and every piece is free.
+    getShop: (): Promise<Shop> => Promise.resolve({ coins: 0, tier: 'Bronze', items: [] }),
+    buyItem: () => fail('The shop needs the server.'),
   };
 }

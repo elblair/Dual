@@ -342,3 +342,22 @@ class LeaderRowOut(CamelModel):
 class GroupsOut(CamelModel):
     rivals: list[RivalOut]
     leaderboard: list[LeaderRowOut]
+
+
+class ShopItemOut(CamelModel):
+    # An avatar piece id (app/src/avatar/parts.ts)
+    id: str
+    price: int
+    # The rank that unlocks buying it
+    tier: str
+    owned: bool
+    # My rank is high enough to buy it
+    unlocked: bool
+
+
+class ShopOut(CamelModel):
+    # Coins I can spend: earned from real activity minus what I spent
+    coins: int
+    # My rank now
+    tier: str
+    items: list[ShopItemOut]

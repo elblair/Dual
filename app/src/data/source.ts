@@ -1,4 +1,4 @@
-import type { AuthInput, CreateDuelInput, Duel, Explore, Groups, Me, Photo, ProfileInput, RegisterInput, Stats, UserHit, Verification } from './types';
+import type { AuthInput, CreateDuelInput, Duel, Explore, Groups, Me, Photo, ProfileInput, RegisterInput, Shop, Stats, UserHit, Verification } from './types';
 
 /**
  * The one interface the app talks to. `apiSource` (FastAPI + Neon) is the real thing; `mockSource` is an explicit
@@ -75,4 +75,9 @@ export interface DataSource {
   getStats(): Promise<Stats>;
   /** Groups tab: people I have dueled and a wins leaderboard. */
   getGroups(): Promise<Groups>;
+
+  /** The avatar shop: my coins, my rank and the pieces for sale. */
+  getShop(): Promise<Shop>;
+  /** Buy a piece with coins (needs its rank). Resolves with the shop after the purchase. */
+  buyItem(id: string): Promise<Shop>;
 }

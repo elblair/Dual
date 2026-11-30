@@ -46,6 +46,8 @@ const lightColors = {
   // status
   success: '#2e9e5b',
   successTint: '#e6f4ec',
+  coin: '#a87b12', // shop coins (gold; orange stays "do this now")
+  coinTint: '#fbf1d6',
   // translucent whites on maroon / slate cards
   overlayLight: 'rgba(255,255,255,0.16)', // icon tile, camera button
   overlayTrack: 'rgba(255,255,255,0.2)', // progress track
@@ -85,6 +87,8 @@ const midnightColors: Colors = {
   blueTint: '#1b2433',
   success: '#3dab6c',
   successTint: '#14291d',
+  coin: '#e0b84a',
+  coinTint: '#2e2614',
   overlayLight: 'rgba(255,255,255,0.16)',
   overlayTrack: 'rgba(255,255,255,0.2)',
   onDarkMuted: 'rgba(255,255,255,0.8)',
