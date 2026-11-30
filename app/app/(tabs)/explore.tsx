@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ChevronRight, Search, Sparkles, Ticket, X } from 'lucide-react-native';
+import { Check, ChevronRight, Flame, Search, Sparkles, Ticket, Users, X } from 'lucide-react-native';
 import { Avatar, buildSlots, Card, Dots, ErrorBanner, ErrorView, FadeIn, LoadingView, PersonRow, Pill, Screen, Text } from '@/components';
-import { useData, useDuels, useExplore, useMe, type Duel, type ExplorePerson, type FeedDuel, type UserHit } from '@/data';
-import { defaultGoal, easierMinutes, hobbyById, MINUTE_OPTIONS, searchCatalog } from '@/data/catalog';
+import { useData, useDuels, useExplore, useHabits, useMe, type Duel, type ExplorePerson, type FeedDuel, type UserHit } from '@/data';
+import { categoryOf, defaultGoal, easierMinutes, hobbyById, MINUTE_OPTIONS, searchCatalog } from '@/data/catalog';
+import { habitIcon } from '@/lib/habitIcons';
 import { hobbyIconRotation, hobbyIcons } from '@/lib/hobbyIcons';
 import { useRefresh } from '@/lib/useRefresh';
 import { useOnboarding } from '@/state/onboarding';
@@ -65,6 +66,7 @@ export default function ExploreScreen() {
   const { data: me } = useMe();
   const { data: duels } = useDuels();
   const { data: explore, error, loading, refetch } = useExplore();
+  const { data: habits } = useHabits();
   const { refreshing, onRefresh } = useRefresh(refetch);
 
   const [query, setQuery] = useState('');
@@ -226,6 +228,77 @@ export default function ExploreScreen() {
         </View>
       ) : (
         <>
+          {/* Community habits: a fixed list anyone can join, each with a leaderboard of everyone in it */}
+          {habits && habits.length ? (
+            <FadeIn style={{ gap: t.spacing.lg }}>
+              <View style={{ gap: t.spacing.xs }}>
+                {sectionTitle('Habits anyone can join')}
+                <Text variant="small" color="muted">
+                  Join any time, check in each day, and see how everyone in it is doing.
+                </Text>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: t.spacing.md, paddingRight: t.spacing.lg }}>
+                {habits.map((h) => {
+                  const Icon = habitIcon(h);
+                  const category = categoryOf(h.hobbyIds[0])?.id as keyof typeof t.categoryTints | undefined;
+                  return (
+                    <Pressable
+                      key={h.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={h.title}
+                      onPress={() => router.push(`/habit/${h.id}`)}
+                      style={({ pressed }) => ({
+                        width: t.sizes.habitCard,
+                        gap: t.spacing.sm,
+                        padding: t.spacing.lg,
+                        borderRadius: t.radii.lg,
+                        backgroundColor: t.colors.surface,
+                        borderWidth: t.borders.thick,
+                        borderColor: h.joined ? t.colors.maroon : 'transparent',
+                        opacity: pressed ? 0.85 : 1,
+                      })}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <View
+                          style={{
+                            width: t.sizes.iconTile,
+                            height: t.sizes.iconTile,
+                            borderRadius: t.radii.pill,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: t.categoryTints[category ?? 'other'],
+                          }}
+                        >
+                          <Icon size={t.sizes.icon.lg} color={t.colors.ink} strokeWidth={2} />
+                        </View>
+                        {h.joined ? (
+                          h.checkedInToday ? (
+                            <Check size={t.sizes.icon.lg} color={t.colors.success} strokeWidth={2.4} />
+                          ) : (
+                            <Flame size={t.sizes.icon.lg} color={t.colors.orange} strokeWidth={2} />
+                          )
+                        ) : null}
+                      </View>
+                      <Text variant="label" numberOfLines={2} style={{ minHeight: t.sizes.habitTitle }}>
+                        {h.title}
+                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.xs }}>
+                        <Users size={t.sizes.icon.xs} color={t.colors.muted} strokeWidth={2} />
+                        <Text variant="caption" color="muted" numberOfLines={1}>
+                          {h.joined
+                            ? `${h.myStreak} in a row`
+                            : h.members === 0
+                              ? 'Be the first'
+                              : `${h.members} ${h.members === 1 ? 'person' : 'people'}`}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </FadeIn>
+          ) : null}
+
           {/* Trending duals */}
           <FadeIn style={{ gap: t.spacing.lg }}>
             {sectionTitle('Trending duals')}

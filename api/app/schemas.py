@@ -361,3 +361,39 @@ class ShopOut(CamelModel):
     # My rank now
     tier: str
     items: list[ShopItemOut]
+
+
+class HabitOut(CamelModel):
+    id: str
+    title: str
+    # Catalog hobby ids it suits
+    hobby_ids: list[str]
+    # How many people are in it
+    members: int
+    joined: bool
+    checked_in_today: bool
+    my_streak: int
+    # It suits one of my interests
+    matches_interests: bool
+
+
+class HabitRowOut(CamelModel):
+    person: PersonOut
+    # Days in a row up to today
+    streak: int
+    # Days done in the last 7 days
+    week: int
+    # Days done in all
+    total: int
+    checked_in_today: bool
+    is_you: bool
+
+
+class HabitDetailOut(HabitOut):
+    # Everyone in the habit, best week first
+    leaderboard: list[HabitRowOut]
+
+
+class HabitCheckinIn(CamelModel):
+    # My local date (YYYY-MM-DD)
+    day: str | None = Field(default=None, max_length=10)

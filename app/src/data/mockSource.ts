@@ -1,6 +1,6 @@
 import { AMOUNT_MAX, CITY_MAX, easierMinutes } from './catalog';
 import type { DataSource } from './source';
-import type { CreateDuelInput, Duel, Explore, Groups, Me, Person, Photo, ProfileInput, Shop, Stats, UserHit } from './types';
+import type { CreateDuelInput, Duel, Explore, Groups, Habit, HabitDetail, Me, Person, Photo, ProfileInput, Shop, Stats, UserHit } from './types';
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -377,5 +377,11 @@ export function createMockSource(): DataSource {
     // The mock has no shop catalog (it lives in the API), so nothing is for sale and every piece is free.
     getShop: (): Promise<Shop> => Promise.resolve({ coins: 0, tier: 'Bronze', items: [] }),
     buyItem: () => fail('The shop needs the server.'),
+    // Community habits are a catalog in the API with real members; the one-person mock has none.
+    getHabits: (): Promise<Habit[]> => Promise.resolve([]),
+    getHabit: (): Promise<HabitDetail> => fail('Habits need the server.'),
+    joinHabit: () => fail('Habits need the server.'),
+    leaveHabit: () => fail('Habits need the server.'),
+    habitCheckIn: () => fail('Habits need the server.'),
   };
 }

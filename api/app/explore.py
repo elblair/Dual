@@ -56,8 +56,7 @@ def _people(user: User, users: dict[str, User], duels: list[Duel]) -> list[Explo
         mutual = sorted((i for i in mine & friends[c.id] if users[i].deleted_at is None), key=lambda i: users[i].name)
         score = MUTUAL_WEIGHT * len(mutual) + INTEREST_WEIGHT * len(shared)
         is_new = score == 0 and c.created_at >= cutoff
-        if score == 0 and not is_new:
-            continue
+        # anyone else on Dual fills the list after the matches (a stranger can be a great partner)
         person = ExplorePersonOut(
             id=c.id,
             name=c.name,
@@ -68,8 +67,8 @@ def _people(user: User, users: dict[str, User], duels: list[Duel]) -> list[Explo
             mutual_name=users[mutual[0]].name if mutual else None,
             is_new=is_new,
         )
-        scored.append((score, c.created_at.timestamp(), person))
-    # Best match first; among equals, the newest account first.
+        scored.append((score + (1 if is_new else 0), c.created_at.timestamp(), person))
+    # Best match first, then new accounts, then anyone; among equals, the newest account first.
     scored.sort(key=lambda row: (-row[0], -row[1]))
     return [row[2] for row in scored[:PEOPLE_LIMIT]]
 

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { dataSource } from './dataSource';
 import type { DataSource } from './source';
-import type { Duel, Explore, Groups, Me, Photo, Shop, Stats } from './types';
+import type { Duel, Explore, Groups, Habit, HabitDetail, Me, Photo, Shop, Stats } from './types';
 
 const VersionContext = createContext(0);
 
@@ -92,6 +92,14 @@ export function useGroups(): Query<Groups> {
 
 export function useShop(): Query<Shop> {
   return useQuery(useCallback(() => dataSource.getShop(), []));
+}
+
+export function useHabits(): Query<Habit[]> {
+  return useQuery(useCallback(() => dataSource.getHabits(), []));
+}
+
+export function useHabit(id: string | undefined): Query<HabitDetail> {
+  return useQuery(useCallback(() => (id ? dataSource.getHabit(id) : Promise.reject(new Error('No habit id'))), [id]));
 }
 
 export function useExplore(): Query<Explore> {

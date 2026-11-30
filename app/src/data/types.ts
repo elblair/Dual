@@ -250,6 +250,37 @@ export interface Shop {
   items: ShopItem[];
 }
 
+/** A community habit on Explore ("Read 20 pages a day"): a fixed list anyone can join (rules: api/app/habits.py). */
+export interface Habit {
+  id: string;
+  title: string;
+  /** Catalog hobby ids it suits. */
+  hobbyIds: string[];
+  /** How many people are in it. */
+  members: number;
+  joined: boolean;
+  checkedInToday: boolean;
+  myStreak: number;
+  /** It suits one of my interests. */
+  matchesInterests: boolean;
+}
+
+export interface HabitRow {
+  person: Person;
+  /** Days in a row up to today. */
+  streak: number;
+  /** Days done in the last 7 days. */
+  week: number;
+  total: number;
+  checkedInToday: boolean;
+  isYou: boolean;
+}
+
+/** A habit with everyone in it, best week first. */
+export interface HabitDetail extends Habit {
+  leaderboard: HabitRow[];
+}
+
 /** You screen, all computed from the database. */
 export interface Stats {
   duelsWon: number;
