@@ -7,9 +7,9 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.logic import _email_hint, interests_of, settle, slots_of, utcnow
+from app.logic import _email_hint, _iso, interests_of, person_for, settle, slots_of, utcnow
 from app.models import Duel, User
-from app.schemas import ExploreOut, ExplorePersonOut, FeedDuelOut, FeedPlayerOut, TrendingHobbyOut
+from app.schemas import ExploreOut, ExplorePersonOut, FeedDuelOut, FeedPlayerOut, OpenDuelOut, TrendingHobbyOut
 
 PEOPLE_LIMIT = 10
 TRENDING_LIMIT = 5
@@ -25,7 +25,35 @@ LIVE = ("active", "paused")
 def explore_for(db: Session, user: User) -> ExploreOut:
     users = {u.id: u for u in db.scalars(select(User)).all()}
     duels = db.scalars(select(Duel).where(Duel.opponent_id.is_not(None))).all()
-    return ExploreOut(people=_people(user, users, duels), trending=_trending(duels), feed=_feed(db, user, users, duels))
+    return ExploreOut(
+        people=_people(user, users, duels), trending=_trending(duels), feed=_feed(db, user, users, duels), open_duels=_open_duels(db, user, users)
+    )
+
+
+OPEN_LIMIT = 20
+
+
+def _open_duels(db: Session, user: User, users: dict[str, User]) -> list[OpenDuelOut]:
+    """Duels posted with "Search for a partner" that nobody has accepted yet, by anyone but me, newest first."""
+    rows = db.scalars(
+        select(Duel)
+        .where(Duel.status == "pending", Duel.find_partner.is_(True), Duel.opponent_id.is_(None), Duel.creator_id != user.id)
+        .order_by(Duel.created_at.desc(), Duel.id.desc())
+        .limit(OPEN_LIMIT)
+    ).all()
+    out = []
+    for d in rows:
+        creator = users.get(d.creator_id)
+        if creator is None or creator.deleted_at is not None:
+            continue
+        out.append(
+            OpenDuelOut(
+                id=str(d.id), hobby_id=d.hobby_id, custom_hobby=d.custom_hobby, minutes=d.minutes, goal=d.goal, length_days=d.length_days,
+                frequency=d.frequency, times_per_week=d.times_per_week, mode=d.mode, unit=d.unit, target=d.target,
+                creator=person_for(creator, user.id), posted_at=_iso(d.created_at) or "",
+            )
+        )
+    return out
 
 
 def _visible(u: User | None) -> bool:

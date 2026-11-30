@@ -31,7 +31,8 @@ export default function HobbyScreen() {
   const { friendId, friendName, via } = useLocalSearchParams<{ friendId?: string; friendName?: string; via?: string }>();
   const { send, sending, error, waitingCode } = useChallenge();
   const chosen = friendId && friendName ? { id: friendId, name: friendName } : null;
-  const direct = !!chosen || via === 'text';
+  const partner = via === 'partner';
+  const direct = !!chosen || via === 'text' || partner;
   const isCustom = hobby.id === CUSTOM_HOBBY_ID;
   // The template the settings came from (SCRUM-46); null = from scratch. Every field stays editable either way.
   const [templateId, setTemplateId] = useState<string | null>(null);
@@ -93,7 +94,7 @@ export default function HobbyScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
           {chosen ? <Avatar name={chosen.name} tone="opponent" size="xs" /> : null}
           <Text variant="bodyStrong" color="muted">
-            {chosen ? `vs ${chosen.name}` : 'vs a friend you’ll invite by text'}
+            {chosen ? `vs ${chosen.name}` : partner ? 'vs anyone on Dual who accepts it on Explore' : 'vs a friend you’ll invite by text'}
           </Text>
         </View>
       ) : null}
@@ -151,9 +152,13 @@ export default function HobbyScreen() {
       ) : null}
 
       {(isCustom && !customHobby?.trim()) || numberMissing ? (
-        <Button label={direct ? (chosen ? `Invite ${chosen.name}` : 'Send by text') : 'Next: pick a friend'} disabled />
+        <Button label={direct ? (chosen ? `Invite ${chosen.name}` : partner ? 'Post it on Explore' : 'Send by text') : 'Next: pick a friend'} disabled />
       ) : direct ? (
-        <Button label={chosen ? `Invite ${chosen.name}` : 'Send by text'} disabled={sending} onPress={() => send(chosen)} />
+        <Button
+          label={chosen ? `Invite ${chosen.name}` : partner ? 'Post it on Explore' : 'Send by text'}
+          disabled={sending}
+          onPress={() => send(chosen, { findPartner: partner })}
+        />
       ) : (
         <Button label="Next: pick a friend" onPress={next} />
       )}

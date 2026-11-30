@@ -117,6 +117,8 @@ export interface Duel {
   viewerIsCreator: boolean;
   /** The code a friend enters to accept. Only while the duel is pending. */
   inviteCode: string | null;
+  /** Posted on Explore for anyone to accept ("Search for a partner"). */
+  findPartner: boolean;
   /** When the duel started (ISO). Null while pending. */
   startedAt: string | null;
   /** Index of the current day, 0 to 6. 7 once the duel is finished. */
@@ -165,6 +167,8 @@ export interface CreateDuelInput {
   friendId?: string | null;
   /** How many days the duel runs (3, 7, 14, or 30). Defaults to 7. */
   lengthDays?: number;
+  /** "Search for a partner": post it on Explore for anyone to accept (no friendId). */
+  findPartner?: boolean;
 }
 
 export interface AuthInput {
@@ -207,6 +211,24 @@ export interface TrendingHobby {
   players: number;
 }
 
+/** A duel someone posted with "Search for a partner": anyone can accept it from Explore. */
+export interface OpenDuel {
+  id: string;
+  hobbyId: string;
+  customHobby: string | null;
+  minutes: number;
+  goal: string | null;
+  lengthDays: number;
+  frequency: Frequency;
+  timesPerWeek: number | null;
+  mode: DuelMode;
+  unit: string | null;
+  target: number | null;
+  creator: Person;
+  /** When it was posted (ISO). */
+  postedAt: string;
+}
+
 /** Explore feed: a live dual between two other people who both show on Explore. */
 export interface FeedDuel {
   id: string;
@@ -229,6 +251,8 @@ export interface Explore {
   people: ExplorePerson[];
   trending: TrendingHobby[];
   feed: FeedDuel[];
+  /** Duels looking for a partner (not mine), newest first. */
+  openDuels: OpenDuel[];
 }
 
 /** One avatar piece for sale (rules: api/app/progression.py SHOP). Pieces not listed are free. */

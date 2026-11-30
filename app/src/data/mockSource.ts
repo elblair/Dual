@@ -85,6 +85,7 @@ export function createMockSource(): DataSource {
       creator: self(),
       viewerIsCreator: true,
       inviteCode: makeCode(new Set(duels.map((d) => d.inviteCode ?? ''))),
+      findPartner: !friend && !!input.findPartner,
       startedAt: null,
       today: 0,
       myDays: [],
@@ -232,7 +233,7 @@ export function createMockSource(): DataSource {
       const counts = new Map<string, number>();
       for (const d of duels) if (d.status === 'active' || d.status === 'paused') counts.set(d.hobbyId, (counts.get(d.hobbyId) ?? 0) + 1);
       const trending = [...counts].sort((x, y) => y[1] - x[1]).map(([hobbyId, n]) => ({ hobbyId, activeDuals: n, players: n }));
-      return Promise.resolve({ people: [], trending, feed: [] });
+      return Promise.resolve({ people: [], trending, feed: [], openDuels: [] });
     },
 
     listDuels: () => Promise.resolve(me ? clone(duels) : []),

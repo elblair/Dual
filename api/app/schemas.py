@@ -118,6 +118,8 @@ class DuelOut(CamelModel):
     viewer_is_creator: bool
     # Only while the duel is pending.
     invite_code: str | None
+    # Posted on Explore for anyone to accept ("Search for a partner").
+    find_partner: bool = False
     # When the duel started (None while pending).
     started_at: str | None
     today: int
@@ -177,6 +179,8 @@ class CreateDuelIn(CamelModel):
     friend_id: str | None = Field(default=None, max_length=32)
     # How many days the duel runs (1–365). Defaults to 7.
     length_days: int = Field(default=7, ge=1, le=365)
+    # "Search for a partner": post it on Explore for anyone to accept (no friend_id).
+    find_partner: bool = False
 
 
 class SuggestIn(CamelModel):
@@ -271,10 +275,31 @@ class FeedDuelOut(CamelModel):
     players: list[FeedPlayerOut]
 
 
+class OpenDuelOut(CamelModel):
+    """A duel someone posted with "Search for a partner": anyone can accept it."""
+
+    id: str
+    hobby_id: str
+    custom_hobby: str | None
+    minutes: int
+    goal: str | None
+    length_days: int
+    frequency: Frequency
+    times_per_week: int | None
+    mode: DuelMode
+    unit: str | None
+    target: int | None
+    creator: PersonOut
+    # When it was posted (ISO)
+    posted_at: str
+
+
 class ExploreOut(CamelModel):
     people: list[ExplorePersonOut]
     trending: list[TrendingHobbyOut]
     feed: list[FeedDuelOut]
+    # Duels looking for a partner (not mine), newest first
+    open_duels: list[OpenDuelOut] = []
 
 
 class TierOut(CamelModel):

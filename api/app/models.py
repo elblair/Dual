@@ -78,6 +78,8 @@ class Duel(Base):
     creator_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     # Set when a specific person was invited, or when someone accepted a code. None for an open invite.
     opponent_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    # "Search for a partner": posted on Explore for anyone to accept (only while nobody is invited by name).
+    find_partner: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # The code a friend enters to accept (kept after acceptance so a duel can be found by it).
     invite_code: Mapped[str | None] = mapped_column(String(8), nullable=True, unique=True)
     started_at: Mapped[datetime] = mapped_column(DateTime)

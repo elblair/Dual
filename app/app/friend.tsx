@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowRight, MessageSquare, Send } from 'lucide-react-native';
+import { ArrowRight, Globe, MessageSquare, Send } from 'lucide-react-native';
 import { BackButton, Button, Card, ContactRow, Logo, Screen, Text, TextField } from '@/components';
 import { useData, useGroups, useMe, type UserHit } from '@/data';
 import { useChallenge } from '@/lib/useChallenge';
@@ -197,6 +197,20 @@ export default function FriendScreen() {
           Not sent yet. Your invite code is {waitingCode}: tap Send by text to share it again.
         </Text>
       ) : null}
+      {friend ? null : (
+        <View style={{ gap: t.spacing.sm }}>
+          <Text variant="caption" color="muted" align="center">
+            No one in mind? Post it on Explore and anyone on Dual can accept.
+          </Text>
+          <Button
+            label="Search for a partner"
+            icon={Globe}
+            variant="outline"
+            disabled={sending}
+            onPress={() => (friendFirst ? router.push({ pathname: '/hobby', params: { via: 'partner' } }) : send(null, { findPartner: true }))}
+          />
+        </View>
+      )}
       {friendFirst ? (
         <Button
           label={friend ? 'Next: pick a hobby' : 'Send by text'}

@@ -43,7 +43,9 @@ export function useChallenge() {
       : `${numberGoal(countWhat, target)} ${lengthLabel}: think you can beat me? Dual me! ${hobby.emoji}`
     : `I’m ${hobby.id === 'custom' ? 'doing ' : ''}${hobbyName} ${minutes} min a day ${lengthLabel}. Dual me so I don’t quit? ${hobby.emoji}`;
 
-  async function send(friend: PickedFriend | null) {
+  /** Invite a friend, send a code by text (friend null), or post it on Explore for anyone ({ findPartner: true }). */
+  async function send(friend: PickedFriend | null, options: { findPartner?: boolean } = {}) {
+    const findPartner = !friend && !!options.findPartner;
     if (sending) return;
     setSending(true);
     setError('');
@@ -62,8 +64,9 @@ export function useChallenge() {
         target,
         friendId: friend?.id ?? null,
         lengthDays,
+        findPartner,
       });
-      if (!friend) {
+      if (!friend && !findPartner) {
         const full = `${message}\nOpen Dual and enter the code ${duel.inviteCode}`;
         if (Platform.OS === 'web') {
           // Browser: the Web Share API opens the share sheet (iOS Safari, Android Chrome). Without it the text is copied.

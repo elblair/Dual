@@ -23,6 +23,7 @@ NEW_COLUMNS = {
         "verification_by": "VARCHAR(12) NOT NULL DEFAULT 'creator'",
         "creator_declined_day": "INTEGER",
         "opponent_declined_day": "INTEGER",
+        "find_partner": "BOOLEAN NOT NULL DEFAULT FALSE",
     },
     "checkins": {"has_photo": "BOOLEAN NOT NULL DEFAULT FALSE", "amount": "FLOAT"},
     "users": {
