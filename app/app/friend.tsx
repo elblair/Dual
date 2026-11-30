@@ -4,6 +4,7 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowRight, Globe, MessageSquare, Send } from 'lucide-react-native';
 import { BackButton, Button, Card, ContactRow, Logo, Screen, Text, TextField } from '@/components';
 import { useData, useGroups, useMe, type UserHit } from '@/data';
+import { minutesPace } from '@/data/catalog';
 import { useChallenge } from '@/lib/useChallenge';
 import { useOnboarding } from '@/state/onboarding';
 import { useTheme } from '@/theme';
@@ -22,7 +23,7 @@ export default function FriendScreen() {
   const data = useData();
   const { data: me, loading: meLoading } = useMe();
   const { data: groups } = useGroups();
-  const { hobby, customHobby, minutes, unit, friend, setFriend } = useOnboarding();
+  const { hobby, customHobby, minutes, frequency, timesPerWeek, unit, friend, setFriend } = useOnboarding();
   const { first } = useLocalSearchParams<{ first?: string }>();
   const friendFirst = first === '1';
   const { send, sending, error, message, waitingCode } = useChallenge();
@@ -138,7 +139,7 @@ export default function FriendScreen() {
           <Text variant="small" color="muted">
             {friendFirst
               ? `Next you pick a hobby. ${friend.name} will see your challenge under Pending invites on Today, and can accept it there.`
-              : `${friend.name} will see your ${(customHobby ?? hobby.label).toLowerCase()} challenge (${unit?.trim() ? `most ${unit.trim()}` : `${minutes} min a day`}) under Pending invites on Today, and can accept it there.`}
+              : `${friend.name} will see your ${(customHobby ?? hobby.label).toLowerCase()} challenge (${unit?.trim() ? `most ${unit.trim()}` : minutesPace(minutes, frequency, timesPerWeek)}) under Pending invites on Today, and can accept it there.`}
           </Text>
         </Card>
       ) : friendFirst ? (

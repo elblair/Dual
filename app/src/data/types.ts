@@ -283,6 +283,9 @@ export interface FeedDuel {
   minutes: number;
   goal: string | null;
   mode: DuelMode;
+  /** How often (for the suggested goal when nobody wrote one). */
+  frequency: Frequency;
+  timesPerWeek: number | null;
   /** Check-ins each player can make (the dots). */
   slots: number;
   /** 1-based day of the duel, and its length. */

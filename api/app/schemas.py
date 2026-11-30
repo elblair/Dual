@@ -276,6 +276,9 @@ class FeedDuelOut(CamelModel):
     minutes: int
     goal: str | None
     mode: DuelMode
+    # How often (shown in the suggested goal when nobody wrote one).
+    frequency: Frequency = "daily"
+    times_per_week: int | None = None
     slots: int
     # 1-based day of the duel, and its length.
     day: int

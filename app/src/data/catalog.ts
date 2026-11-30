@@ -146,9 +146,22 @@ export const INTERESTS_MAX = 12;
 export const CITY_MAX = 60;
 
 /** The suggestion shown until the player writes their own: "Practice guitar 20 min a day". */
-export function defaultGoal(hobbyId: string, minutes: number, customName?: string): string {
-  if (hobbyId === CUSTOM_HOBBY_ID && customName) return `${customName} ${minutes} min a day`;
-  return `${hobbyById(hobbyId).action} ${minutes} min a day`;
+/** How often, in words: "a day", "once a week", "3 times a week". */
+export function paceText(frequency: Frequency = 'daily', timesPerWeek?: number | null): string {
+  if (frequency === 'weekly') return 'once a week';
+  if (frequency === 'perWeek') return `${timesPerWeek ?? 1} times a week`;
+  return 'a day';
+}
+
+/** "20 min a day", "45 min, 3 times a week". */
+export function minutesPace(minutes: number, frequency: Frequency = 'daily', timesPerWeek?: number | null): string {
+  return `${minutes} min${frequency === 'daily' ? '' : ','} ${paceText(frequency, timesPerWeek)}`;
+}
+
+export function defaultGoal(hobbyId: string, minutes: number, customName?: string, frequency: Frequency = 'daily', timesPerWeek?: number | null): string {
+  const pace = minutesPace(minutes, frequency, timesPerWeek);
+  if (hobbyId === CUSTOM_HOBBY_ID && customName) return `${customName} ${pace}`;
+  return `${hobbyById(hobbyId).action} ${pace}`;
 }
 
 /** An error message for a goal that is not allowed, or null when it is fine. */

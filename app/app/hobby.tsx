@@ -46,7 +46,7 @@ export default function HobbyScreen() {
   }
 
   const countWhat = unit?.trim() || null;
-  const displayGoal = goal ?? (countWhat ? numberGoal(countWhat, target, mode) : defaultGoal(hobby.id, minutes, customHobby ?? undefined));
+  const displayGoal = goal ?? (countWhat ? numberGoal(countWhat, target, mode) : defaultGoal(hobby.id, minutes, customHobby ?? undefined, frequency, timesPerWeek));
   // "Track a number" needs to say what is counted before the invite can go.
   const numberMissing = unit !== null && !countWhat;
 
@@ -127,7 +127,7 @@ export default function HobbyScreen() {
             // A number of minutes written in the text becomes the minutes logged per check-in.
             const m = minutesFromText(text) ?? minutes;
             setMinutes(m);
-            setGoal(text === defaultGoal(hobby.id, m, customHobby ?? undefined) ? null : text);
+            setGoal(text === defaultGoal(hobby.id, m, customHobby ?? undefined, frequency, timesPerWeek) ? null : text);
           }}
           onReset={() => setGoal(null)}
         />

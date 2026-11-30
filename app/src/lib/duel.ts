@@ -107,13 +107,15 @@ export function theirDayStates(d: Duel): DayState[] {
 
 /** The goal as the players wrote it, or the suggestion built from the hobby and minutes. */
 export const goalText = (d: Duel) =>
-  d.goal ?? (d.unit ? numberGoal(d.unit, d.target, d.mode) : defaultGoal(d.hobbyId, d.minutes, d.customHobby ?? undefined));
+  d.goal ?? (d.unit ? numberGoal(d.unit, d.target, d.mode) : defaultGoal(d.hobbyId, d.minutes, d.customHobby ?? undefined, d.frequency, d.timesPerWeek));
 
 /** The display name for the hobby: the custom name the user typed, or the catalog label. */
 export const hobbyLabel = (d: Duel) => d.customHobby ?? hobbyById(d.hobbyId).label;
 
 /** The goal an "easier win" rematch starts with (the API computes the same). */
-export const easierGoalFor = (d: Duel) => easierGoalText(d.goal, d.minutes, easierMinutes(d.minutes)) ?? defaultGoal(d.hobbyId, easierMinutes(d.minutes));
+export const easierGoalFor = (d: Duel) =>
+  easierGoalText(d.goal, d.minutes, easierMinutes(d.minutes)) ??
+  defaultGoal(d.hobbyId, easierMinutes(d.minutes), d.customHobby ?? undefined, d.frequency, d.timesPerWeek);
 
 /** For a code invite nobody has accepted yet: "Invite sent · code K3X9". */
 export const pendingInviteLabel = (d: Duel) => (d.findPartner ? 'Posted on Explore · waiting for a partner' : `Invite sent${d.inviteCode ? ` · code ${d.inviteCode}` : ''}`);
